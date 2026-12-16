@@ -23,12 +23,12 @@ export function AdultEventScreen({ state, dispatch }: { state: GameState; dispat
         <MemoryEchoPanel state={state} echo={event.echo} />
 
         {state.marks.length > 0 && (
-          <div className="marks-row" aria-label="当前人生状态">
+          <div className="marks-row" role="group" aria-label="当前人生状态">
             {state.marks.map((mark) => <LifeMarkTag mark={mark} key={mark.id} />)}
           </div>
         )}
 
-        <div className="choice-list" aria-label="选择你的回应">
+        <div className="choice-list" role="group" aria-label="选择你的回应">
           {choices.map((choice) => {
             const blockReason = getAdultChoiceBlockReason(state, choice);
             const { gainedMark, removedMark } = previewMarks(state, choice);

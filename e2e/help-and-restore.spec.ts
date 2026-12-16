@@ -3,6 +3,31 @@ import { expect, test } from './fixtures';
 import { buildToFirstEncounter } from '../src/test/storyFixture';
 import pkg from '../package.json' with { type: 'json' };
 
+test('读屏可辨认选择组，弹窗隔离背景并在关闭后归还焦点', async ({ page }) => {
+  await page.goto('/');
+  const trigger = page.getByRole('button', { name: '帮助与反馈' });
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: '帮助与反馈' });
+  const close = dialog.getByRole('button', { name: '关闭帮助' });
+  await expect(close).toBeFocused();
+  await expect(page.locator('#game-content')).toHaveJSProperty('inert', true);
+  await page.locator('.title-actions .primary-button').evaluate((button: HTMLButtonElement) => button.focus());
+  await expect(close).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(dialog.locator('summary').last()).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(close).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#game-content')).toHaveJSProperty('inert', false);
+  await expect(trigger).toBeFocused();
+  await page.getByRole('button', { name: '登记出生' }).click();
+  await expect(page.getByRole('group', { name: '选择或随机家境出身' })).toBeVisible();
+  await page.getByRole('button', { name: /开始成长/ }).click();
+  const group = page.getByRole('group', { name: '选择你的做法' });
+  await expect(group.getByRole('button')).toHaveCount(3);
+});
+
 test('备份到文件、拒绝坏档、确认导入、兼容旧记录并可安全反馈', async ({ page }) => {
   const old = '{"version":7,"note":"不得出现于反馈"}';
   const save = buildToFirstEncounter(3);

@@ -30,6 +30,8 @@ it('已有的互助名单不再预告为新状态，实际结算也只保留一�
     marks: [MARKS.mutualAid!],
   };
   render(<AdultEventScreen state={state} dispatch={vi.fn()} />);
+  expect(screen.getByRole('group', { name: '当前人生状态' })).toHaveTextContent('互助名单');
+  expect(screen.getByRole('group', { name: '选择你的回应' })).toContainElement(screen.getByText('已有「互助名单」，不叠加'));
   expect(screen.getByText('已有「互助名单」，不叠加')).toBeVisible();
   expect(screen.queryByText('得「互助名单」')).toBeNull();
   const result = reduceGame(state, { type: 'CHOOSE_ADULT_EVENT', choiceId: 'reconnect' });

@@ -17,7 +17,7 @@ export function OriginScreen({ state, dispatch }: { state: GameState; dispatch: 
         <h1 className="display-title">人生起点：{origin.tierLabel}</h1>
         <p className="lead origin-sentence">{origin.sentence}</p>
 
-        <div className="origin-tier-picker" aria-label="选择或随机家境出身">
+        <div className="origin-tier-picker" role="group" aria-label="选择或随机家境出身">
           <div className="origin-tier-cards">
             {FAMILY_TIERS.map((tier) => {
               const cfg = ORIGIN_CONFIGS[tier];

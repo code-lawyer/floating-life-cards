@@ -39,6 +39,21 @@ public class OfflineAssetsTest {
     }
 
     @Test
+    public void legacyLaunchersKeepArtworkSeparateFromTheAdaptiveMask() throws Exception {
+        Path resources = Path.of("src/main/res");
+        String legacy = read(resources.resolve("mipmap-anydpi/ic_launcher.xml"));
+        assertTrue(legacy.contains("@mipmap/legacy_card"));
+        assertTrue(legacy.contains("android:inset=\"2dp\""));
+        String adaptive = read(resources.resolve("mipmap-anydpi-v26/ic_launcher.xml"));
+        assertTrue(adaptive.contains("@mipmap/ic_launcher_foreground"));
+        assertTrue(adaptive.contains("@drawable/ic_launcher_monochrome"));
+        for (String density : new String[] { "mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi" }) {
+            assertTrue(Files.isRegularFile(resources.resolve("mipmap-" + density + "/legacy_card.png")));
+        }
+        assertTrue(Files.isRegularFile(resources.resolve("xml/config.xml")));
+    }
+
+    @Test
     public void splashKeepsSquareArtworkInsideSystemMask() throws Exception {
         Path resources = Path.of("src/main/res");
         String styles = read(resources.resolve("values/styles.xml"));

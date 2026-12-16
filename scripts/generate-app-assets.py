@@ -47,7 +47,7 @@ def main() -> None:
     adaptive_foreground_sizes = {"mdpi": 108, "hdpi": 162, "xhdpi": 216, "xxhdpi": 324, "xxxhdpi": 432}
     android_root = ROOT / "android" / "app" / "src" / "main" / "res"
     for density, size in android_sizes.items():
-        save_png(android_root / f"mipmap-{density}" / "ic_launcher.png", size)
+        save_png(android_root / f"mipmap-{density}" / "legacy_card.png", size)
         save_png(
             android_root / f"mipmap-{density}" / "ic_launcher_foreground.png",
             adaptive_foreground_sizes[density],

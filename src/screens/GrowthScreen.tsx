@@ -22,7 +22,7 @@ export function GrowthScreen({ state, dispatch }: { state: GameState; dispatch: 
         <p className="story-question">{node.question}</p>
         <MemoryEchoPanel state={state} echo={node.echo} />
 
-        <div className="choice-list" aria-label="选择你的做法">
+        <div className="choice-list" role="group" aria-label="选择你的做法">
           {node.choices.map((choice) => {
             const deltas = Object.entries(effectiveChanges(state.resources, choice.changes, 1)) as Array<[ResourceKey, number]>;
             return (

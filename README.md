@@ -1,6 +1,6 @@
 # 浮生牌局 v3.0.1
 
-[下载 3.0.1 RC1 测试版](https://github.com/code-lawyer/floating-life-cards/releases/tag/v3.0.1-rc.1) · 构建号 2。请先阅读[测试范围、已知限制与回退办法](./docs/PUBLIC_TEST.md)、[隐私说明](./PRIVACY.md)和[素材清单](./licenses/ARTWORK.md)。可在游戏的“帮助与反馈”中导出进度、查看版本并前往 [GitHub Issues](https://github.com/code-lawyer/floating-life-cards/issues/new)。不要公开分享存档或密钥。
+[下载 3.0.1 RC2 测试版](https://github.com/code-lawyer/floating-life-cards/releases/tag/v3.0.1-rc.2) · 构建号 2。请先阅读[测试范围、已知限制与回退办法](./docs/PUBLIC_TEST.md)、[隐私说明](./PRIVACY.md)和[素材清单](./licenses/ARTWORK.md)。可在游戏的“帮助与反馈”中导出进度、查看版本并前往 [GitHub Issues](https://github.com/code-lawyer/floating-life-cards/issues/new)。不要公开分享存档或密钥。
 
 一款纯文字与大图留白、以 **牌力克制 + 被动效果** 为双核玩法的离线跨端叙事卡牌游戏。
 
