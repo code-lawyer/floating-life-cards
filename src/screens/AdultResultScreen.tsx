@@ -1,44 +1,53 @@
-import { AgeRail } from '../components/AgeRail';
-import { CardFace } from '../components/CardFace';
+import { LifeMarkTag } from '../components/LifeMarkTag';
 import { SceneArt } from '../components/SceneArt';
 import { getAdultEvent } from '../game/game';
-import { resourceDeltaLabel, resourceDeltaTone } from '../game/presentation';
+import { RESOURCE_META, resourceDeltaLabel, resourceDeltaTone } from '../game/presentation';
 import { getAdultEventSceneVisual } from '../game/visuals';
 import type { Dispatch } from 'react';
 import type { GameAction, GameState, ResourceKey } from '../game/types';
 
 export function AdultResultScreen({ state, dispatch }: { state: GameState; dispatch: Dispatch<GameAction> }) {
   const event = getAdultEvent(state)!;
-  const visual = getAdultEventSceneVisual(event.id, event.age, event.title);
   const result = state.adultEventResult!;
-  const upgradedCard = result.upgradedCardId ? state.cards.find((card) => card.id === result.upgradedCardId) : null;
+  const visual = getAdultEventSceneVisual(event.artId, event.age, event.title);
+  const deltaEntries = (Object.entries(result.changes) as Array<[ResourceKey, number]>).filter(([, val]) => val !== 0);
+
   return (
-    <main className="screen adult-result-screen">
-      <AgeRail age={event.age} label="生活继续" />
-      <section className="screen__body adult-result-layout">
-        <SceneArt visual={visual} className="scene-art--result" />
-        <div>
-          <p className="eyebrow">选择已写入成年档案</p>
-          <h1 className="display-title">你选择了：{result.choice}</h1>
-          <p className="lead">{result.outcome}</p>
-          <div className="resource-delta-row">
-            {(Object.entries(result.changes) as Array<[ResourceKey, number]>).map(([key, value]) => (
-              <span className={resourceDeltaTone(key, value)} key={key}>{resourceDeltaLabel(key, value)}</span>
+    <main className="stage-screen result-screen">
+      <SceneArt visual={visual} />
+      <section className="stage-column">
+        <p className="eyebrow">{event.age} 岁 · {event.title}</p>
+        <h1 className="display-title">{result.choice}</h1>
+        <p className="lead">{result.outcome}</p>
+
+        {(deltaEntries.length > 0 || result.removedMarkTitle || result.failedResource) && (
+          <div className="delta-row">
+            {deltaEntries.map(([key, value]) => (
+              <span key={key} className={`delta-pill delta--${resourceDeltaTone(key, value)}`}>
+                {resourceDeltaLabel(key, value)}
+              </span>
             ))}
-          </div>
-          {result.mark && (
-            <div className={`gained-mark gained-mark--${result.mark.tone}`}>
-              <span>新的人生状态</span><b>{result.mark.title}</b><p>{result.mark.description}</p>
-            </div>
-          )}
-          <button className="primary-button" onClick={() => dispatch({ type: 'CONTINUE_ADULT_EVENT' })}>继续往下生活</button>
-        </div>
-        {upgradedCard && (
-          <div className="acquired-card">
-            <p className="eyebrow">一段旧记忆被重新理解</p>
-            <CardFace card={upgradedCard} upgraded experience={state.cardExperience[upgradedCard.id] ?? 0} />
+            {result.removedMarkTitle && (
+              <span className="delta-pill delta--positive">已卸下「{result.removedMarkTitle}」</span>
+            )}
+            {result.failedResource && (
+              <span className="fail-warning">{RESOURCE_META[result.failedResource].label}归零</span>
+            )}
           </div>
         )}
+
+        {result.mark && (
+          <div className="acquired-mark">
+            <p className="eyebrow">获得人生状态</p>
+            <LifeMarkTag mark={result.mark} verbose />
+          </div>
+        )}
+
+        <div className="action-row">
+          <button type="button" className="primary-button" onClick={() => dispatch({ type: 'CONTINUE_ADULT_EVENT' })}>
+            {result.failedResource ? '翻到人生档案末页' : '继续往下生活'}
+          </button>
+        </div>
       </section>
     </main>
   );

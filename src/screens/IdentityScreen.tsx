@@ -1,33 +1,56 @@
-import { AgeRail } from '../components/AgeRail';
+import { CardFace } from '../components/CardFace';
 import { SceneArt } from '../components/SceneArt';
-import { deriveStartingIdentity, getStartingIdentity } from '../game/identities';
-import { getDepartureRecovery } from '../game/story';
+import { deriveStartingIdentity, getArchetype, getStartingIdentity } from '../game/identities';
 import type { Dispatch } from 'react';
 import type { GameAction, GameState } from '../game/types';
 
 export function IdentityScreen({ state, dispatch }: { state: GameState; dispatch: Dispatch<GameAction> }) {
+  const tier = state.origin?.tier ?? 'moderate';
   const identity = getStartingIdentity(state.startingIdentity)!;
-  const profile = deriveStartingIdentity(state.cards, state.traits, state.resources);
-  const recovery = getDepartureRecovery(state);
+  const archetype = getArchetype(state.archetypeId)!;
+  const profile = deriveStartingIdentity({
+    tier,
+    schoolTrack: state.schoolTrack,
+    traits: state.traits,
+    storyFlags: state.storyFlags,
+  });
+  const archetypeCard = state.cards.find((card) => card.originAge === '格局') ?? state.cards.at(-1)!;
+
   return (
-    <main className="screen identity-screen">
-      <AgeRail age={18} label="起手身份" />
-      <section className="screen__body">
-        <SceneArt id="deck" />
-        <h1 className="display-title">你以「{identity.title}」进入成年</h1>
-        <p className="lead">{identity.description}</p>
-        <section className="identity-profile" aria-label="起手身份形成原因">
-          <header><span>系统生成，不是人生等级</span><b>{identity.passiveText}</b></header>
-          <ol>{profile.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ol>
-          <p>身份只决定成年开局的一项规则和部分处境称呼。童年记忆仍是你真正反复使用的牌。</p>
-        </section>
-        {recovery > 0 && (
-          <section className="departure-rest" aria-labelledby="departure-rest-title">
-            <div><h2 id="departure-rest-title">出发前，先喘一口气</h2><p>童年已经付出的代价仍留在档案里。启程前的一次休整，让你有余力试着打出自己的牌。</p></div>
-            <p className="departure-rest__change"><span>心气</span><strong>{state.resources.heart} → 3</strong><span>进入成年时恢复 {recovery} 点 · 仅此一次</span></p>
-          </section>
-        )}
-        <button className="primary-button" onClick={() => dispatch({ type: 'BEGIN_ADVENTURE' })}>以这个起点进入成年牌局</button>
+    <main className="stage-screen identity-screen">
+      <SceneArt id="deck" />
+      <section className="stage-column">
+        <p className="eyebrow">18 岁 · {state.origin?.tierLabel ?? '小康家庭'} × {identity.title}</p>
+        <h1 className="display-title">{archetype.title}</h1>
+        <p className="lead">{archetype.transitionText}</p>
+
+        <div className="passive-summary-list">
+          {state.origin && (
+            <div className="passive-card">
+              <span>出身被动 · {state.origin.passiveTitle}</span>
+              <p>{state.origin.passiveText}</p>
+            </div>
+          )}
+          <div className="passive-card">
+            <span>格局被动 · {archetype.passiveTitle}</span>
+            <p>{archetype.passiveText}</p>
+          </div>
+        </div>
+
+        <ul className="identity-reasons">
+          {profile.reasons.map((reason) => <li key={reason}>{reason}</li>)}
+        </ul>
+
+        <div className="acquired-card">
+          <p className="eyebrow">格局记忆牌（共 {state.cards.length} 张记入牌库）</p>
+          <CardFace card={archetypeCard} compact />
+        </div>
+
+        <div className="action-row">
+          <button type="button" className="primary-button" onClick={() => dispatch({ type: 'START_ADULT_JOURNEY' })}>
+            进入成年牌局
+          </button>
+        </div>
       </section>
     </main>
   );

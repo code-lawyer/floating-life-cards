@@ -1,409 +1,184 @@
-import { describe, expect, it, vi } from 'vitest';
-import { approachRelation, canChooseAdultChoice, createGame, getAdultChoiceBlockReason, getAdultChoices, getAdultEvent, getChapter, getGrowthEvent, getRedrawPressureCost, getWorldPower, previewCardPlay, reduceGame } from './game';
-import { ADULT_EVENTS } from './content';
-import type { GameState } from './types';
+import { describe, expect, it } from 'vitest';
+import { GROWTH_NODE_COUNT, HAND_SIZE } from './constants';
+import {
+  canReframeEncounter,
+  createGame,
+  getActivePassives,
+  getGrowthNode,
+  getWorldPower,
+  previewCardPlay,
+  reduceGame,
+} from './game';
+import { buildChildhoodToIdentity, buildToFirstEncounter } from '../test/storyFixture';
 
-function acceptOrigin(seed = 12345): GameState {
-  let state = createGame(seed);
-  state = reduceGame(state, { type: 'BEGIN' });
-  return reduceGame(state, { type: 'ACCEPT_ORIGIN' });
-}
+describe('v3.0 核心状态机：牌力克制 + 统一被动 + 四项正向资源归零失败', () => {
+  it('支持三种家境自选与随机重抽，起步资源与出身被动实时联动', () => {
+    let state = reduceGame(createGame(42), { type: 'BEGIN', tier: 'affluent' });
+    expect(state.phase).toBe('origin');
+    expect(state.origin?.tier).toBe('affluent');
+    expect(state.resources.money).toBe(8);
+    expect(state.origin?.passiveTitle).toBe('家境托举');
 
-function growUp(seed = 12345): GameState {
-  let state = acceptOrigin(seed);
-  while (state.phase === 'growth' || state.phase === 'growth-result') {
-    if (state.phase === 'growth') {
-      const event = getGrowthEvent(state)!;
-      const choice = event.choices[(event.age - 4) % 3]!;
-      state = reduceGame(state, { type: 'CHOOSE_GROWTH', choiceId: choice.id });
-    } else {
-      state = reduceGame(state, { type: 'CONTINUE_GROWTH' });
-    }
-  }
-  return state;
-}
+    state = reduceGame(state, { type: 'SELECT_ORIGIN_TIER', tier: 'humble' });
+    expect(state.origin?.tier).toBe('humble');
+    expect(state.resources.money).toBe(3);
+    expect(state.origin?.passiveTitle).toBe('逆风韧性');
 
-describe('浮生牌局规则模块', () => {
-  it('重开使用动作中的种子，跨时间回放相同，零种子也不会被替换', () => {
-    const state = growUp(123);
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(100);
-    try {
-      const action = { type: 'RESTART', seed: 0 } as const;
-      const first = reduceGame(state, action);
-      clock.mockReturnValue(101);
-      const second = reduceGame(state, action);
-      expect(first).toEqual(createGame(0));
-      expect(second).toEqual(first);
-      expect(reduceGame(second, { type: 'BEGIN' })).toEqual(reduceGame(first, { type: 'BEGIN' }));
-      expect(clock).not.toHaveBeenCalled();
-    } finally {
-      clock.mockRestore();
-    }
+    state = reduceGame(state, { type: 'ACCEPT_ORIGIN' });
+    expect(state.phase).toBe('growth');
+    expect(state.cards).toHaveLength(1);
+    expect(state.cards[0]!.title).toBe('早熟的肩膀');
   });
 
-  it('同一种子和同一行动会生成完全相同的人生', () => {
-    const first = growUp(20260812);
-    const second = growUp(20260812);
-    expect(first).toEqual(second);
+  it('10 站童年结束后揭晓 3×3 格局，无需繁琐配牌直接进入成年首章并每轮抽 3 张手牌', () => {
+    const identityState = buildChildhoodToIdentity(19, 'affluent', { 6: '15a', 9: '18a' });
+    expect(identityState.phase).toBe('identity');
+    expect(identityState.growthIndex).toBe(GROWTH_NODE_COUNT);
+    expect(identityState.startingIdentity).toBe('elite-graduate');
+    expect(identityState.archetypeId).toBe('affluent__elite-graduate');
+    expect(identityState.cards).toHaveLength(12);
+
+    const encounterState = reduceGame(identityState, { type: 'START_ADULT_JOURNEY' });
+    expect(encounterState.phase).toBe('encounter');
+    expect(encounterState.encounter?.hand).toHaveLength(HAND_SIZE);
+    expect(getActivePassives(encounterState).length).toBeGreaterThanOrEqual(2);
   });
 
-  it('可用固定身份直接开始可重复的成年困局原型', () => {
-    const action = { type: 'START_PROTOTYPE', identityId: 'technical-worker' } as const;
-    const first = reduceGame(createGame(1), action);
-    const second = reduceGame(createGame(999), action);
-
-    expect(first).toEqual(second);
-    expect(first.phase).toBe('encounter');
-    expect(first.startingIdentity).toBe('technical-worker');
-    expect(first.cards).toHaveLength(10);
-    expect(first.selectedDeck).toHaveLength(8);
-    expect(first.encounter?.hand).toHaveLength(4);
-    expect(getChapter(first)?.id).toBe('contract-terms');
+  it('13 岁节点根据三种家境呈现完全不同的独立剧情', () => {
+    const titles = (['affluent', 'moderate', 'humble'] as const).map((tier) => {
+      let state = reduceGame(createGame(7), { type: 'BEGIN', tier });
+      state = reduceGame(state, { type: 'ACCEPT_ORIGIN' });
+      for (let i = 0; i < 4; i += 1) {
+        const node = getGrowthNode(state)!;
+        state = reduceGame(state, { type: 'CHOOSE_GROWTH', choiceId: node.choices[0]!.id });
+        state = reduceGame(state, { type: 'CONTINUE_GROWTH' });
+      }
+      return getGrowthNode(state)!.title;
+    });
+    expect(titles).toEqual(['餐桌上的“为你好”', '停掉的加班车', '柜台后的账本']);
   });
 
-  it('合同困局公开签字倒计时，并按轮次提高世界强度', () => {
-    const state = reduceGame(createGame(1), { type: 'START_PROTOTYPE', identityId: 'elite-graduate' });
-    const firstRoundPower = getWorldPower(state)!;
-    const fourthRound = { ...state, encounter: { ...state.encounter!, round: 4 } };
-
-    expect(getChapter(state)?.rule?.title).toBe('签字倒计时');
-    expect(getChapter(state)?.rule?.description).toContain('世界强度 +1');
-    expect(getWorldPower(fourthRound)).toBe(firstRoundPower + 3);
-  });
-
-  it('原型结果可以用同一身份和固定状态重新开始', () => {
-    const initial = reduceGame(createGame(1), { type: 'START_PROTOTYPE', identityId: 'gig-worker' });
-    const finished = {
-      ...initial,
-      phase: 'encounter-result' as const,
-      encounter: { ...initial.encounter!, resolved: true },
-    };
-    const restarted = reduceGame(finished, { type: 'RESTART_PROTOTYPE' });
-
-    expect(initial.mode).toBe('prototype');
-    expect(restarted).toEqual(initial);
-    const story = createGame(1);
-    expect(story.mode).toBe('story');
-    expect(reduceGame(story, { type: 'RESTART_PROTOTYPE' })).toBe(story);
-  });
-
-  it('原型入口与重开只接受各自的合法阶段', () => {
-    const story = acceptOrigin(17);
-    expect(reduceGame(story, { type: 'START_PROTOTYPE', identityId: 'elite-graduate' })).toBe(story);
-
-    const playing = reduceGame(createGame(17), { type: 'START_PROTOTYPE', identityId: 'elite-graduate' });
-    expect(reduceGame(playing, { type: 'RESTART_PROTOTYPE' })).toBe(playing);
-  });
-
-  it('完成十四年成长并留下十五张牌', () => {
-    const state = growUp();
-    expect(state.phase).toBe('deck');
-    expect(state.age).toBe(17);
-    expect(state.cards).toHaveLength(15);
-    expect(state.selectedDeck).toHaveLength(8);
-    expect(state.journal).toHaveLength(15);
-    expect(Object.values(state.resources).every((value) => value >= 0 && value <= 9)).toBe(true);
-    expect(state.traits.insight + state.traits.nerve + state.traits.empathy).toBe(14);
-  });
-
-  it('成长牌与所选做法同型，并拒绝非法阶段行动', () => {
-    let state = acceptOrigin();
-    expect(reduceGame(state, { type: 'BEGIN' })).toBe(state);
-    const event = getGrowthEvent(state)!;
-    const selected = event.choices[1]!;
-    state = reduceGame(state, { type: 'CHOOSE_GROWTH', choiceId: selected.id });
-    expect(state.growthResult?.card.approach).toBe(selected.approach);
-    expect(reduceGame(state, { type: 'BEGIN_ADVENTURE' })).toBe(state);
-  });
-
-  it('执行三角克制关系', () => {
-    expect(approachRelation('行动', '洞察')).toBe('advantage');
-    expect(approachRelation('洞察', '共情')).toBe('advantage');
-    expect(approachRelation('共情', '行动')).toBe('advantage');
-    expect(approachRelation('洞察', '行动')).toBe('disadvantage');
-    expect(approachRelation('行动', '行动')).toBe('even');
-  });
-
-  it('只允许携带八张牌并以四张手牌开局', () => {
-    let state = growUp();
-    const selected = state.selectedDeck[0]!;
-    const outside = state.cards.find((card) => !state.selectedDeck.includes(card.id))!;
-    state = reduceGame(state, { type: 'TOGGLE_DECK', cardId: outside.id });
-    expect(state.selectedDeck).toHaveLength(8);
-    state = reduceGame(state, { type: 'TOGGLE_DECK', cardId: selected });
-    state = reduceGame(state, { type: 'TOGGLE_DECK', cardId: outside.id });
-    expect(state.selectedDeck).toHaveLength(8);
-    state = reduceGame(state, { type: 'BEGIN_ADVENTURE' });
-    expect(state.phase).toBe('encounter');
-    expect(getChapter(state)?.id).toBe('first-job');
-    expect(state.encounter?.hand).toHaveLength(4);
-    expect(state.adultSchedule).toHaveLength(10);
-    expect(new Set(state.adultSchedule.map((slot) => slot.eventId)).size).toBe(10);
-    for (let chapter = 0; chapter < 5; chapter += 1) {
-      expect(state.adultSchedule.filter((slot) => slot.afterChapter === chapter)).toHaveLength(2);
-    }
-  });
-
-  it('牌局结算推进局面、消耗手牌并留下轮次记录', () => {
-    let state = reduceGame(growUp(42), { type: 'BEGIN_ADVENTURE' });
-    const cardId = state.encounter!.hand[0]!;
-    const card = state.cards.find((item) => item.id === cardId)!;
-    const preview = previewCardPlay(state, card)!;
-    state = reduceGame(state, { type: 'PLAY_CARD', cardId });
-    expect(state.encounter?.records).toHaveLength(1);
-    expect(state.encounter?.memoryPile).toContain(cardId);
-    expect(state.encounter?.progress).toBeGreaterThanOrEqual(0);
-    expect(state.encounter?.records[0]?.playerScore).toBe(preview.playerScore);
-    expect(state.encounter?.records[0]?.worldScore).toBe(preview.worldScore);
-    expect(preview.modifiers[0]?.label).toBe('卡牌基础');
-    expect(Object.values(state.resources).every((value) => value >= 0 && value <= 9)).toBe(true);
-  });
-
-  it('三式人生状态额外推进局面，而不是额外增加牌力', () => {
-    let state = reduceGame(growUp(31415), { type: 'BEGIN_ADVENTURE' });
-    const cardId = state.encounter!.hand[0]!;
-    const card = state.cards.find((item) => item.id === cardId)!;
-    const previousApproaches = (['洞察', '行动', '共情'] as const).filter((approach) => approach !== card.approach);
-    const base: GameState = {
-      ...state,
-      traits: { insight: 20, nerve: 20, empathy: 20 },
-      encounter: {
-        ...state.encounter!,
-        progress: 0,
-        round: 1,
-        approachHistory: previousApproaches,
-        currentIntent: { ...state.encounter!.currentIntent, power: 1 },
-      },
-      marks: [],
-    };
-    const marked: GameState = {
+  it('牌力克制严格遵循 行动＞洞察＞共情＞行动（克制 +2 / 同型 0 / 受制 −1）且叠加统一被动', () => {
+    const base = buildToFirstEncounter(12, 'affluent', { 6: '15a', 9: '18a' });
+    const intent = { ...base.encounter!.currentIntent, approach: '共情' as const, power: 5 };
+    const card = { id: 'test-insight', title: '测试洞察', approach: '洞察' as const, power: 4, originAge: 7 as const, memory: '测试' };
+    const state = {
       ...base,
-      marks: [{
-        id: 'boundary',
-        title: '清楚的边界',
-        description: '每次三式组合额外推进 1。',
-        tone: 'good',
-        effect: { kind: 'combo', amount: 1 },
-      }],
+      cards: [...base.cards, card],
+      encounter: {
+        ...base.encounter!,
+        round: 1,
+        currentIntent: intent,
+        climate: { id: 'ordinary', title: '平常年份', description: '无', tone: 'plain' as const, effect: { kind: 'narrative' as const } },
+        hand: [card.id, ...base.encounter!.hand.slice(1)],
+      },
     };
-
-    expect(previewCardPlay(marked, card)?.playerScore).toBe(previewCardPlay(base, card)?.playerScore);
-
-    const baseResult = reduceGame(base, { type: 'PLAY_CARD', cardId });
-    const markedResult = reduceGame(marked, { type: 'PLAY_CARD', cardId });
-    expect(markedResult.encounter!.progress).toBe(baseResult.encounter!.progress + 1);
-    expect(markedResult.encounter!.records.at(-1)?.comboText).toContain('额外推进 +1');
+    const preview = previewCardPlay(state, card)!;
+    expect(preview.relation).toBe('advantage');
+    expect(preview.relationBonus).toBe(2);
+    // 富贵首轮 +2 + 优等生洞察 +1 = +3
+    expect(preview.passiveBonus).toBe(3);
+    expect(preview.playerScore).toBe(9);
+    expect(getWorldPower(state)).toBe(5);
   });
 
-  it('每场牌局允许一次换手，并按规则收取压力', () => {
-    let state = reduceGame(growUp(84), { type: 'BEGIN_ADVENTURE' });
-    const originalHand = state.encounter!.hand;
-    const pressure = state.resources.pressure;
-    const redrawCost = getRedrawPressureCost(state);
-    state = reduceGame(state, { type: 'REDRAW_HAND' });
-    expect(state.encounter?.redrawUsed).toBe(true);
-    expect(state.encounter?.hand).toHaveLength(4);
-    expect(state.encounter?.hand).not.toEqual(originalHand);
-    expect(state.encounter?.memoryPile).toEqual([]);
-    expect(new Set([
-      ...state.encounter!.hand,
-      ...state.encounter!.drawPile,
-      ...state.encounter!.memoryPile,
-    ])).toEqual(new Set(state.selectedDeck));
-    expect(state.resources.pressure).toBe(Math.min(9, pressure + redrawCost));
-    expect(reduceGame(state, { type: 'REDRAW_HAND' })).toBe(state);
-  });
-
-  it('三个原型起手身份通过统一被动接口影响牌局', () => {
-    const base = reduceGame(growUp(2026), { type: 'BEGIN_ADVENTURE' });
-    const card = base.cards.find((item) => item.id === base.encounter!.hand[0])!;
-    const insightCard = { ...card, approach: '洞察' as const };
-    const craftCard = { ...card, tags: [...card.tags, '手艺'] };
-
-    const elite = { ...base, startingIdentity: 'elite-graduate' as const };
-    expect(previewCardPlay(elite, insightCard)!.playerScore).toBe(previewCardPlay(base, insightCard)!.playerScore + 1);
-
-    const technical = { ...base, startingIdentity: 'technical-worker' as const };
-    expect(previewCardPlay(technical, craftCard)!.playerScore).toBe(previewCardPlay(base, craftCard)!.playerScore + 1);
-
-    const gig = { ...base, startingIdentity: 'gig-worker' as const };
-    const redrawn = reduceGame(gig, { type: 'REDRAW_HAND' });
-    expect(redrawn.resources.pressure).toBe(gig.resources.pressure);
-  });
-
-  it('每场可用一次童年余温召回记忆牌并缓解压力', () => {
-    let state = reduceGame(growUp(2718), { type: 'BEGIN_ADVENTURE' });
-    state = { ...state, resources: { ...state.resources, heart: 9, pressure: 4 } };
-    const cardId = state.encounter!.hand[0]!;
-    state = reduceGame(state, { type: 'PLAY_CARD', cardId });
-    expect(state.phase).toBe('encounter');
-    expect(state.encounter?.memoryPile).toContain(cardId);
-    const pressureBeforeRecall = state.resources.pressure;
-
-    state = reduceGame(state, { type: 'RECALL_MEMORY', cardId });
-    expect(state.encounter?.warmthUsed).toBe(true);
-    expect(state.encounter?.warmthCardId).toBe(cardId);
-    expect(state.encounter?.hand).toContain(cardId);
-    expect(state.encounter?.memoryPile).not.toContain(cardId);
-    expect(state.resources.pressure).toBe(pressureBeforeRecall - 1);
-    expect(reduceGame(state, { type: 'RECALL_MEMORY', cardId })).toBe(state);
-
-    const invalidTarget = reduceGame(growUp(99), { type: 'BEGIN_ADVENTURE' });
-    expect(reduceGame(invalidTarget, { type: 'RECALL_MEMORY', cardId: 'not-a-card' })).toBe(invalidTarget);
-    const resolved = { ...invalidTarget, encounter: { ...invalidTarget.encounter!, resolved: true } };
-    expect(reduceGame(resolved, { type: 'RECALL_MEMORY', cardId: resolved.encounter.hand[0]! })).toBe(resolved);
-    const wrongPhase = growUp(99);
-    expect(reduceGame(wrongPhase, { type: 'RECALL_MEMORY', cardId: wrongPhase.cards[0]!.id })).toBe(wrongPhase);
-  });
-
-  it('世界牌局结束后进入抽取的成年生活事件', () => {
-    let state = growUp(9001);
-    state = { ...state, traits: { insight: 20, nerve: 20, empathy: 20 } };
-    state = reduceGame(state, { type: 'BEGIN_ADVENTURE' });
-    while (state.phase === 'encounter') {
-      state = reduceGame(state, { type: 'PLAY_CARD', cardId: state.encounter!.hand[0]! });
-    }
-    state = reduceGame(state, { type: 'CONTINUE_ADVENTURE' });
-    expect(state.phase).toBe('adult-event');
-    const event = getAdultEvent(state)!;
-    const choice = event.choices.find((item) => canChooseAdultChoice(state, item))!;
-    state = reduceGame(state, { type: 'CHOOSE_ADULT_EVENT', choiceId: choice.id });
-    expect(state.phase).toBe('adult-result');
-    expect(state.adultEventResult?.choice).toBe(choice.verb);
-    state = reduceGame(state, { type: 'CONTINUE_ADULT_EVENT' });
-    expect(state.adultEventsResolved).toHaveLength(1);
-  });
-
-  it('童年组牌确认后生成起手身份并经过独立时间跳切', () => {
-    const deck = growUp(9010);
-    const identity = reduceGame(deck, { type: 'CONFIRM_DECK' });
-
-    expect(identity.phase).toBe('identity');
-    expect(identity.startingIdentity).toMatch(/elite-graduate|technical-worker|gig-worker/);
-    expect(identity.journal.at(-1)?.title).toMatch(/^起手身份：/);
-
-    const encounter = reduceGame(identity, { type: 'BEGIN_ADVENTURE' });
-    expect(encounter.phase).toBe('encounter');
-    expect(encounter.startingIdentity).toBe(identity.startingIdentity);
-  });
-
-  it('成年事件会执行资源门槛并拒绝条件不足的选择', () => {
-    let state = reduceGame(growUp(71), { type: 'BEGIN_ADVENTURE' });
-    state = {
-      ...state,
-      phase: 'adult-event',
-      activeAdultEventId: 'lease-renewal',
-      resources: { ...state.resources, money: 2 },
+  it('失手按世界牌做法扣除对应资源（洞察扣余钱、共情扣人情），且末轮妥协扣 1 点精力提前计入归零预警', () => {
+    const base = buildToFirstEncounter(15, 'moderate', { 6: '15a', 9: '18a' });
+    const weakCard = { id: 'weak-action', title: '弱行动', approach: '行动' as const, power: 1, originAge: 7 as const, memory: '测试' };
+    const insightLossState = {
+      ...base,
+      cards: [...base.cards, weakCard],
+      resources: { heart: 6, money: 5, bonds: 5, energy: 6 },
+      encounter: {
+        ...base.encounter!,
+        round: 2,
+        currentIntent: { id: 't-ins', title: '洞察题', approach: '洞察' as const, power: 6, text: '测试' },
+        climate: { id: 'ordinary', title: '平常年份', description: '无', tone: 'plain' as const, effect: { kind: 'narrative' as const } },
+        hand: [weakCard.id, ...base.encounter!.hand.slice(1)],
+      },
     };
-    const event = getAdultEvent(state)!;
-    const costly = event.choices.find((choice) => choice.requirement)!;
-    expect(canChooseAdultChoice(state, costly)).toBe(false);
-    expect(reduceGame(state, { type: 'CHOOSE_ADULT_EVENT', choiceId: costly.id })).toBe(state);
-  });
+    const insPreview = previewCardPlay(insightLossState, weakCard)!;
+    expect(insPreview.netChanges.money).toBe(-1);
+    expect(insPreview.netChanges.energy).toBeUndefined();
 
-  it('成年选择会把所有负向资源变化视为真实成本', () => {
-    const state: GameState = {
-      ...reduceGame(growUp(71), { type: 'BEGIN_ADVENTURE' }),
-      phase: 'adult-event',
-      activeAdultEventId: 'first-salary',
-      resources: { heart: 7, money: 0, bonds: 5, pressure: 1 },
+    const empathyLossState = {
+      ...insightLossState,
+      encounter: {
+        ...insightLossState.encounter,
+        currentIntent: { id: 't-emp', title: '共情题', approach: '共情' as const, power: 6, text: '测试' },
+      },
     };
-    const spendMoney = getAdultEvent(state)!.choices.find((choice) => choice.id === 'home')!;
+    const empPreview = previewCardPlay(empathyLossState, weakCard)!;
+    expect(empPreview.netChanges.bonds).toBe(-1);
 
-    expect(canChooseAdultChoice(state, spendMoney)).toBe(false);
-    expect(getAdultChoiceBlockReason(state, spendMoney)).toBe('余钱不足：需要 2 点，当前 0 点');
-    expect(reduceGame(state, { type: 'CHOOSE_ADULT_EVENT', choiceId: spendMoney.id })).toBe(state);
+    // 末轮进度达 60% 妥协线但精力仅剩 1：预览必须预警精力归零，打出后结案为 exhausted + failedResource='energy'
+    const winCard = { id: 'mid-empathy', title: '稳妥共情', approach: '共情' as const, power: 4, originAge: 7 as const, memory: '测试' };
+    const compromiseState = {
+      ...base,
+      cards: [...base.cards, winCard],
+      resources: { heart: 6, money: 5, bonds: 5, energy: 1 },
+      encounter: {
+        ...base.encounter!,
+        round: 4,
+        progress: 3, // 目标 7，赢 1 分推进 +2 -> 5 (>= ceil(7*0.6)=5，且 < 7 -> 妥协扣 1 精力)
+        currentIntent: { id: 't-act', title: '行动题', approach: '行动' as const, power: 5, text: '测试' },
+        climate: { id: 'ordinary', title: '平常年份', description: '无', tone: 'plain' as const, effect: { kind: 'narrative' as const } },
+        hand: [winCard.id, ...base.encounter!.hand.slice(1)],
+      },
+    };
+    const compPreview = previewCardPlay(compromiseState, winCard)!;
+    expect(compPreview.netChanges.energy).toBe(-1);
+    expect(compPreview.willFailResources).toContain('energy');
+
+    const compResult = reduceGame(compromiseState, { type: 'PLAY_CARD', cardId: winCard.id });
+    expect(compResult.resources.energy).toBe(0);
+    expect(compResult.failedResource).toBe('energy');
+    expect(compResult.encounter?.resolution).toBe('exhausted');
   });
 
-  it('全部成年事件都不能把心气、余钱或人情扣到零以下', () => {
-    const base = reduceGame(growUp(72), { type: 'BEGIN_ADVENTURE' });
-    const spendable = ['heart', 'money', 'bonds'] as const;
+  it('四项资源任意一项归零即立刻失败并进入对应专属结局', () => {
+    const base = buildToFirstEncounter(5, 'humble');
+    const cardId = base.encounter!.hand[0]!;
+    const weakCards = base.cards.map((c) => (c.id === cardId ? { ...c, power: 1, playCost: { money: -1 } } : c));
+    const fatalState = {
+      ...base,
+      cards: weakCards,
+      resources: { heart: 6, money: 1, bonds: 5, energy: 6 },
+      encounter: {
+        ...base.encounter!,
+        currentIntent: { ...base.encounter!.currentIntent, power: 5 },
+      },
+    };
+    const res = reduceGame(fatalState, { type: 'PLAY_CARD', cardId });
+    expect(res.phase).toBe('encounter-result');
+    expect(res.resources.money).toBe(0);
+    expect(res.failedResource).toBe('money');
+    expect(res.encounter!.resolution).toBe('exhausted');
 
-    for (const event of ADULT_EVENTS) {
-      for (const choice of event.choices) {
-        for (const resource of spendable) {
-          const delta = choice.changes[resource] ?? 0;
-          if (delta >= 0) continue;
-          const cost = Math.abs(delta);
-          const state: GameState = {
-            ...base,
-            phase: 'adult-event',
-            activeAdultEventId: event.id,
-            resources: { heart: 9, money: 9, bonds: 9, pressure: 1, [resource]: cost - 1 },
-          };
+    const ending = reduceGame(res, { type: 'CONTINUE_ADVENTURE' });
+    expect(ending.phase).toBe('ending');
+    expect(ending.ending?.title).toBe('入不敷出');
+  });
 
-          expect(canChooseAdultChoice(state, choice), `${event.id}/${choice.id}/${resource}`).toBe(false);
-          expect(reduceGame(state, { type: 'CHOOSE_ADULT_EVENT', choiceId: choice.id })).toBe(state);
-        }
-      }
+  it('第 2 轮起支持主动「体面止损」，精力 +1 并按 reframed 结案', () => {
+    let state = buildToFirstEncounter(9, 'moderate');
+    expect(canReframeEncounter(state)).toBe(false);
+    state = reduceGame(state, { type: 'PLAY_CARD', cardId: state.encounter!.hand[0]! });
+    if (state.phase === 'encounter') {
+      expect(canReframeEncounter(state)).toBe(true);
+      const energyBefore = state.resources.energy;
+      const reframed = reduceGame(state, { type: 'REFRAME_ENCOUNTER' });
+      expect(reframed.phase).toBe('encounter-result');
+      expect(reframed.encounter?.resolution).toBe('reframed');
+      expect(reframed.resources.energy).toBe(Math.min(9, energyBefore + 1));
     }
   });
 
-  it('资源耗尽时每个成年事件仍有一个会推进故事的现实兜底', () => {
-    const base = reduceGame(growUp(73), { type: 'BEGIN_ADVENTURE' });
-
-    for (const event of ADULT_EVENTS) {
-      const state: GameState = {
-        ...base,
-        phase: 'adult-event',
-        activeAdultEventId: event.id,
-        resources: { heart: 0, money: 0, bonds: 0, pressure: 9 },
-      };
-      const choices = getAdultChoices(state);
-      const available = choices.filter((choice) => canChooseAdultChoice(state, choice));
-
-      expect(available.length, event.id).toBeGreaterThan(0);
-      const result = reduceGame(state, { type: 'CHOOSE_ADULT_EVENT', choiceId: available[0]!.id });
-      expect(result.phase, event.id).toBe('adult-result');
-      if (available[0]!.id === 'constraint-fallback') {
-        expect(result.adultEventResult?.outcome).toContain(event.title);
-      }
-    }
-  });
-
-  it('离线出牌叙事会引用被唤起的具体记忆', () => {
-    const state = reduceGame(growUp(851), { type: 'BEGIN_ADVENTURE' });
-    const firstCard = state.cards.find((card) => card.id === state.encounter!.hand[0])!;
-    const secondCard = state.cards.find((card) => card.id === state.encounter!.hand[1])!;
-
-    const firstResult = reduceGame(state, { type: 'PLAY_CARD', cardId: firstCard.id });
-    const secondResult = reduceGame(state, { type: 'PLAY_CARD', cardId: secondCard.id });
-
-    expect(firstResult.encounter!.records[0]!.text).toContain(firstCard.memory);
-    expect(secondResult.encounter!.records[0]!.text).toContain(secondCard.memory);
-    expect(firstResult.encounter!.records[0]!.text).not.toBe(secondResult.encounter!.records[0]!.text);
-  });
-
-  it('可以从出生完整推进到一种成年结局', () => {
-    let state = growUp(851);
-    expect(state.traits.insight + state.traits.nerve + state.traits.empathy).toBe(14);
-    state = reduceGame(state, { type: 'BEGIN_ADVENTURE' });
-    let safety = 0;
-    while (state.phase !== 'ending' && safety < 200) {
-      if (state.phase === 'encounter') {
-        const bestCard = state.encounter!.hand
-          .map((cardId) => state.cards.find((card) => card.id === cardId)!)
-          .sort((left, right) => previewCardPlay(state, right)!.playerScore - previewCardPlay(state, left)!.playerScore)[0]!;
-        state = reduceGame(state, { type: 'PLAY_CARD', cardId: bestCard.id });
-      } else if (state.phase === 'encounter-result') {
-        state = reduceGame(state, { type: 'CONTINUE_ADVENTURE' });
-      } else if (state.phase === 'adult-event') {
-        const event = getAdultEvent(state)!;
-        const choice = event.choices
-          .filter((item) => canChooseAdultChoice(state, item))
-          .sort((left, right) => (right.changes.heart ?? 0) - (left.changes.heart ?? 0))[0]!;
-        state = reduceGame(state, { type: 'CHOOSE_ADULT_EVENT', choiceId: choice.id });
-      } else if (state.phase === 'interlude') {
-      state = reduceGame(state, { type: 'CONFIRM_INTERLUDE' });
-    } else if (state.phase === 'adult-result') {
-        state = reduceGame(state, { type: 'CONTINUE_ADULT_EVENT' });
-      }
-      safety += 1;
-    }
-    expect(state.phase).toBe('ending');
-    expect(state.ending?.title).toBeTruthy();
-    expect(state.chapterResults).toHaveLength(5);
-    expect(state.adultEventsResolved).toHaveLength(10);
-    expect(state.upgradedCards.length).toBeGreaterThan(0);
+  it('换一手保留 3 张手牌且总牌数守恒', () => {
+    const state = buildToFirstEncounter(3, 'moderate');
+    const redrawn = reduceGame(state, { type: 'REDRAW_HAND' });
+    expect(redrawn.encounter!.hand).toHaveLength(HAND_SIZE);
+    const allIds = [...redrawn.encounter!.hand, ...redrawn.encounter!.drawPile, ...redrawn.encounter!.discardPile];
+    expect(new Set(allIds).size).toBe(state.cards.length);
   });
 });

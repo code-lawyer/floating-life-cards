@@ -1,38 +1,45 @@
-import { AgeRail } from '../components/AgeRail';
 import { CardFace } from '../components/CardFace';
 import { SceneArt } from '../components/SceneArt';
-import { getGrowthEvent } from '../game/game';
-import { resourceDeltaLabel, resourceDeltaTone } from '../game/presentation';
+import { GROWTH_NODE_COUNT } from '../game/constants';
+import { SCHOOL_TRACK_LABEL, resourceDeltaLabel, resourceDeltaTone } from '../game/presentation';
 import { getGrowthSceneVisual } from '../game/visuals';
 import type { Dispatch } from 'react';
-import type { GameAction, GameState } from '../game/types';
+import type { GameAction, GameState, ResourceKey } from '../game/types';
 
 export function GrowthResultScreen({ state, dispatch }: { state: GameState; dispatch: Dispatch<GameAction> }) {
   const result = state.growthResult!;
-  const event = getGrowthEvent(state)!;
-  const visual = getGrowthSceneVisual(event.artAge ?? event.age, event.title);
-  const resourceDelta = result.cost.resource === 'pressure' ? result.cost.amount : -result.cost.amount;
-  const isGain = resourceDeltaTone(result.cost.resource, resourceDelta) === 'positive';
+  const visual = getGrowthSceneVisual(result.artId, result.age, result.nodeTitle);
+  const deltaEntries = (Object.entries(result.changes) as Array<[ResourceKey, number]>).filter(([, val]) => val !== 0);
+  const isFinalNode = result.nodeIndex >= GROWTH_NODE_COUNT - 1;
+
   return (
-    <main className="screen result-screen">
-      <AgeRail age={result.age} label="已归档" />
-      <section className="screen__body result-layout">
-        <SceneArt visual={visual} className="scene-art--result" />
-        <div>
-          <p className="eyebrow">选择已发生 · 无法撤回</p>
-          <h1 className="display-title">你选择了：{result.choice}</h1>
-          <p className="lead">{result.text}</p>
-          <div className={`cost-stamp ${isGain ? 'cost-stamp--gain' : ''}`}>
-            <span>{isGain ? '意外所得' : '随机代价'}</span>
-            <b>{resourceDeltaLabel(result.cost.resource, resourceDelta)}</b>
+    <main className="stage-screen result-screen">
+      <SceneArt visual={visual} />
+      <section className="stage-column">
+        <p className="eyebrow">{result.age} 岁 · 已写入档案</p>
+        <h1 className="display-title">{result.choice}</h1>
+        <p className="lead">{result.text}</p>
+
+        {(deltaEntries.length > 0 || result.trackEffect) && (
+          <div className="delta-row">
+            {result.trackEffect && <span className="track-pill">去向：{SCHOOL_TRACK_LABEL[result.trackEffect]}</span>}
+            {deltaEntries.map(([key, value]) => (
+              <span className={`delta-pill delta--${resourceDeltaTone(key, value)}`} key={key}>
+                {resourceDeltaLabel(key, value)}
+              </span>
+            ))}
           </div>
-          <button className="primary-button" onClick={() => dispatch({ type: 'CONTINUE_GROWTH' })}>
-            {result.age === 17 ? '带着这些牌成年' : `继续到 ${result.age + 1} 岁`}
-          </button>
-        </div>
+        )}
+
         <div className="acquired-card">
-          <p className="eyebrow">新记忆入手</p>
-          <CardFace card={result.card} />
+          <p className="eyebrow">收入记忆牌</p>
+          <CardFace card={result.card} compact />
+        </div>
+
+        <div className="action-row">
+          <button type="button" className="primary-button" onClick={() => dispatch({ type: 'CONTINUE_GROWTH' })}>
+            {isFinalNode ? '十八岁：揭晓成年起手格局' : '继续成长'}
+          </button>
         </div>
       </section>
     </main>

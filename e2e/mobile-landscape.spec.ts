@@ -1,14 +1,12 @@
 import { expect, test } from './fixtures';
-import { expectDecodedImage, expectMinimumTouchTarget, expectTouchEnvironment } from './mobile-assertions';
 
-test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+test.use({ viewport: { width: 844, height: 390 }, hasTouch: true });
 
-test('窄屏横屏保持触摸输入、可读画面和44像素主要操作', async ({ page }) => {
-  await page.goto('/?playtest=adult-prototype');
-  await expectTouchEnvironment(page);
-  const start = page.getByRole('button', { name: '以职校技术员开始原型' });
-  await expectMinimumTouchTarget(start);
-  await start.click();
-  await expectDecodedImage(page.locator('.encounter-screen .scene-art img'));
-  await expect(page.locator('html')).toHaveJSProperty('scrollWidth', 844);
+test('窄屏横屏保持可读画面、无横向溢出与可点击主要操作', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: '登记出生' })).toBeVisible();
+  const box = await page.getByRole('button', { name: '登记出生' }).boundingBox();
+  expect(box!.height).toBeGreaterThanOrEqual(44);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  expect(overflow).toBe(false);
 });

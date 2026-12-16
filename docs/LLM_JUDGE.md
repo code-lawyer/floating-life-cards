@@ -31,6 +31,8 @@ Floating Life judge listening at http://127.0.0.1:8787/judge
 4. 点击“测试端点”；
 5. 显示“连接成功”后即可继续游戏。
 
+默认放行这些来源：Vite 开发服 `http://localhost:5173` 与 `http://127.0.0.1:5173`，试玩和浏览器测试用的 `http://localhost:4173` 与 `http://127.0.0.1:4173`，Android WebView 的 `https://localhost`，iOS 的 `capacitor://localhost`。中转听在回环地址上时，还会放行桌面版 `file://` 页面发出的 `Origin: null`。手机通过局域网 IP 打开试玩页时，来源不在这份默认名单里，需要按下一节显式加入。
+
 ## 为什么需要中转服务
 
 浏览器中的代码、网络请求和本地存储都可以被玩家查看。如果把模型密钥直接放进游戏页面，密钥就等于公开。中转服务把密钥保存在进程环境变量里，浏览器只知道一个 `/judge` 地址。
@@ -51,10 +53,12 @@ Floating Life judge listening at http://127.0.0.1:8787/judge
 ```powershell
 $env:JUDGE_PORT="9000"
 $env:JUDGE_HOST="127.0.0.1"
-$env:JUDGE_ALLOWED_ORIGINS="http://localhost:5173,https://你的游戏域名"
+$env:JUDGE_ALLOWED_ORIGINS="http://localhost:5173,http://127.0.0.1:4173,https://你的游戏域名"
 ```
 
-部署到服务器时应把 `JUDGE_HOST` 设为平台要求的监听地址，并将真实游戏域名加入 `JUDGE_ALLOWED_ORIGINS`。生产环境还应在平台层增加身份验证、费用限额与日志脱敏。
+一旦设置 `JUDGE_ALLOWED_ORIGINS`，它会替换整份默认名单。桌面版需要把 `null` 写进这份名单；局域网试玩要把手机地址栏里的来源原样写进去，例如 `http://192.168.1.20:4173`。
+
+部署到服务器时应把 `JUDGE_HOST` 设为平台要求的监听地址，并将真实游戏域名加入 `JUDGE_ALLOWED_ORIGINS`。公开监听时不要依赖 `null`：那是不透明来源，不代表某一台受信任的桌面应用。生产环境还应在平台层增加身份验证、费用限额与日志脱敏。
 
 ## 自己实现端点
 

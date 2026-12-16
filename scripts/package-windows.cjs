@@ -41,27 +41,31 @@ async function packageWindows() {
   fs.rmSync(releaseRoot, { recursive: true, force: true });
   const electronZipDir = findElectronZipDir();
   if (electronZipDir) process.stdout.write(`使用已校验版本名的Electron ${electronVersion}本地缓存。\n`);
-  await packager({
-    dir: stageRoot,
-    name: 'FloatingLifeCards',
-    executableName: '浮生牌局',
-    platform: 'win32',
-    arch: 'x64',
-    electronVersion,
-    ...(electronZipDir ? { electronZipDir } : {}),
-    out: releaseRoot,
-    overwrite: false,
-    prune: false,
-    asar: true,
-    icon: path.join(projectRoot, 'assets', 'app-icon.ico'),
-    appBundleId: 'com.fusheng.cards',
-    win32metadata: {
-      CompanyName: '浮生牌局制作组',
-      FileDescription: '人生故事与选择卡牌游戏',
-      ProductName: '浮生牌局',
-      InternalName: 'FloatingLifeCards',
-    },
-  });
+  try {
+    await packager({
+      dir: stageRoot,
+      name: 'FloatingLifeCards',
+      executableName: '浮生牌局',
+      platform: 'win32',
+      arch: 'x64',
+      electronVersion,
+      ...(electronZipDir ? { electronZipDir } : {}),
+      out: releaseRoot,
+      overwrite: false,
+      prune: false,
+      asar: true,
+      icon: path.join(projectRoot, 'assets', 'app-icon.ico'),
+      appBundleId: 'com.fusheng.cards',
+      win32metadata: {
+        CompanyName: '浮生牌局制作组',
+        FileDescription: '人生故事与选择卡牌游戏',
+        ProductName: '浮生牌局',
+        InternalName: 'FloatingLifeCards',
+      },
+    });
+  } finally {
+    fs.rmSync(stageRoot, { recursive: true, force: true });
+  }
   process.stdout.write(`Windows可执行目录：${appDirectory}\n`);
 }
 

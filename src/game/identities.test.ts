@@ -1,47 +1,46 @@
 import { describe, expect, it } from 'vitest';
-import { deriveStartingIdentity, getIdentityCardBonus, getMemoryTags } from './identities';
-import type { LifeCard } from './types';
+import { ARCHETYPES, STARTING_IDENTITIES, deriveStartingIdentity } from './identities';
+import { FAMILY_TIERS } from './content';
 
-function card(id: string, tags: string[], approach: LifeCard['approach'] = '洞察'): LifeCard {
-  return {
-    id,
-    title: id,
-    approach,
-    power: 4,
-    guard: 2,
-    originAge: 10,
-    memory: `${id} 的记忆`,
-    effect: { kind: 'steady', description: '测试' },
-    tags,
-  };
-}
-
-const resources = { heart: 7, money: 5, bonds: 5, pressure: 1 };
-
-describe('童年生成起手身份', () => {
-  it('学习线索集中时生成名校毕业生并给出三个原因', () => {
-    const cards = [card('a', ['学习']), card('b', ['判断']), card('c', ['未来'])];
-    const profile = deriveStartingIdentity(cards, { insight: 7, nerve: 3, empathy: 4 }, resources);
-
-    expect(profile.id).toBe('elite-graduate');
-    expect(profile.reasons).toHaveLength(3);
+describe('v3.0 三出身 × 三成年身份 = 九种起手格局', () => {
+  it('3×3 矩阵完整定义九种起手格局，且每种格局具备独立被动与格局记忆牌', () => {
+    for (const tier of FAMILY_TIERS) {
+      for (const identity of STARTING_IDENTITIES) {
+        const archetype = ARCHETYPES[`${tier}__${identity.id}`];
+        expect(archetype).toBeDefined();
+        expect(archetype.passiveTitle.length).toBeGreaterThan(1);
+        expect(archetype.passiveText.length).toBeGreaterThan(4);
+        expect(archetype.card.title.length).toBeGreaterThan(1);
+      }
+    }
   });
 
-  it('手艺线索集中时生成职校技术员，技术牌能触发被动', () => {
-    const technicalCard = card('radio', ['技术'], '行动');
-    const cards = [technicalCard, card('work', ['工作'], '行动'), card('repair', ['修理'], '洞察')];
-    const profile = deriveStartingIdentity(cards, { insight: 3, nerve: 7, empathy: 3 }, resources);
+  it('15 岁中考分流与 18 岁志愿抉择准确推导对应成年起手身份', () => {
+    const elite = deriveStartingIdentity({
+      tier: 'affluent',
+      schoolTrack: 'key-high',
+      traits: { insight: 5, nerve: 2, empathy: 3 },
+      storyFlags: { 'growth:18': '18a' },
+    });
+    expect(elite.identityId).toBe('elite-graduate');
+    expect(elite.archetypeId).toBe('affluent__elite-graduate');
 
-    expect(profile.id).toBe('technical-worker');
-    expect(getMemoryTags(technicalCard)).toContain('手艺');
-    expect(getIdentityCardBonus(profile.id, technicalCard, 2)).toBe(1);
-  });
+    const tech = deriveStartingIdentity({
+      tier: 'moderate',
+      schoolTrack: 'vocational',
+      traits: { insight: 2, nerve: 5, empathy: 3 },
+      storyFlags: { 'growth:18': '18b' },
+    });
+    expect(tech.identityId).toBe('technical-worker');
+    expect(tech.archetypeId).toBe('moderate__technical-worker');
 
-  it('探索与担当线索集中时生成灵活就业者', () => {
-    const cards = [card('far', ['远方'], '行动'), card('brave', ['勇气'], '行动'), card('duty', ['担当'], '共情')];
-    const profile = deriveStartingIdentity(cards, { insight: 3, nerve: 7, empathy: 5 }, { ...resources, money: 2 });
-
-    expect(profile.id).toBe('gig-worker');
-    expect(profile.reasons[2]).toContain('2 点余钱');
+    const gig = deriveStartingIdentity({
+      tier: 'humble',
+      schoolTrack: 'regular-high',
+      traits: { insight: 2, nerve: 3, empathy: 5 },
+      storyFlags: { 'growth:18': '18c' },
+    });
+    expect(gig.identityId).toBe('gig-worker');
+    expect(gig.archetypeId).toBe('humble__gig-worker');
   });
 });

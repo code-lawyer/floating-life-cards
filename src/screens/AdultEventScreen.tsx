@@ -1,49 +1,67 @@
-import { AgeRail } from '../components/AgeRail';
 import { LifeMarkTag } from '../components/LifeMarkTag';
-import { SceneArt } from '../components/SceneArt';
 import { MemoryEchoPanel } from '../components/MemoryEchoPanel';
-import { canChooseAdultChoice, getAdultChoiceBlockReason, getAdultChoices, getAdultEvent } from '../game/game';
-import { resourceDeltaLabel, resourceDeltaTone } from '../game/presentation';
+import { SceneArt } from '../components/SceneArt';
+import { getAdultChoiceBlockReason, getAdultChoices, getAdultEvent } from '../game/game';
+import { RESOURCE_KEYS, RESOURCE_META, resourceDeltaLabel, resourceDeltaTone } from '../game/presentation';
 import { getAdultEventSceneVisual } from '../game/visuals';
 import type { Dispatch } from 'react';
 import type { GameAction, GameState, ResourceKey } from '../game/types';
 
 export function AdultEventScreen({ state, dispatch }: { state: GameState; dispatch: Dispatch<GameAction> }) {
   const event = getAdultEvent(state)!;
+  const visual = getAdultEventSceneVisual(event.artId, event.age, event.title);
   const choices = getAdultChoices(state);
-  const visual = getAdultEventSceneVisual(event.id, event.age, event.title);
+
   return (
-    <main className="screen adult-event-screen">
-      <AgeRail age={event.age} label={event.category} />
-      <section className="screen__body">
-        <SceneArt visual={visual} />
-        <div className="chapter-line"><span>成年生活事件</span><span>{state.adultEventsResolved.length + 1} / {state.adultSchedule.length}</span></div>
+    <main className="stage-screen adult-event-screen">
+      <SceneArt visual={visual} />
+      <section className="stage-column">
+        <p className="eyebrow">{event.age} 岁 · {event.isEcho ? '往日回响' : event.category}</p>
         <h1 className="display-title">{event.title}</h1>
         <p className="story-text">{event.text}</p>
         <p className="story-question">{event.question}</p>
         <MemoryEchoPanel state={state} echo={event.echo} />
+
         {state.marks.length > 0 && (
-          <div className="life-state-box">
-            <span>你正带着</span>
-            {state.marks.map((mark) => <LifeMarkTag mark={mark} verbose key={mark.id} />)}
+          <div className="marks-row" aria-label="当前人生状态">
+            {state.marks.map((mark) => <LifeMarkTag mark={mark} key={mark.id} />)}
           </div>
         )}
-        <div className="adult-choice-list">
+
+        <div className="choice-list" aria-label="选择你的回应">
           {choices.map((choice) => {
-            const available = canChooseAdultChoice(state, choice);
             const blockReason = getAdultChoiceBlockReason(state, choice);
+            const deltas = (Object.entries(choice.changes) as Array<[ResourceKey, number]>).filter(([, val]) => val !== 0);
+            const zeroRisks = RESOURCE_KEYS.filter((key) => {
+              const delta = choice.changes[key] ?? 0;
+              return delta < 0 && state.resources[key] + delta <= 0;
+            });
             return (
-              <button className="adult-choice" disabled={!available} key={choice.id} onClick={() => dispatch({ type: 'CHOOSE_ADULT_EVENT', choiceId: choice.id })}>
-                <span className="choice__copy"><b>{choice.verb}</b><small>{choice.detail}</small></span>
-                <span className="adult-choice__effects">
-                  {(Object.entries(choice.changes) as Array<[ResourceKey, number]>).map(([key, value]) => (
-                    <i className={resourceDeltaTone(key, value)} key={key}>{resourceDeltaLabel(key, value)}</i>
+              <button
+                type="button"
+                key={choice.id}
+                className={`choice adult-choice ${choice.flagRequirement ? 'adult-choice--echo' : ''}`}
+                disabled={Boolean(blockReason)}
+                onClick={() => dispatch({ type: 'CHOOSE_ADULT_EVENT', choiceId: choice.id })}
+              >
+                <span className="choice__copy">
+                  <b>{choice.verb}</b>
+                  <small>{choice.detail}</small>
+                </span>
+                <span className="choice__tags">
+                  {deltas.map(([key, value]) => (
+                    <span key={key} className={`delta-pill delta--${resourceDeltaTone(key, value)}`}>
+                      {resourceDeltaLabel(key, value)}
+                    </span>
                   ))}
-                  {choice.mark && <i className="status-effect">获得「{choice.mark.title}」</i>}
-                  {choice.upgradeCard && <i className="status-effect">淬炼一张随机随身牌</i>}
-                  {choice.upgradeMemoryAge !== undefined && <i className="status-effect">重新理解 {choice.upgradeMemoryAge} 岁的记忆</i>}
-                  {choice.memoryRequirement && available && <i className="memory-unlock">来自你曾经做过的选择</i>}
-                  {!available && blockReason && <i className="requirement">{blockReason}</i>}
+                  {choice.mark && <span className="mark-gain">得「{choice.mark.title}」</span>}
+                  {choice.removeMark && state.marks.some((mark) => mark.id === choice.removeMark) && (
+                    <span className="delta-pill delta--positive">卸下「{state.marks.find((m) => m.id === choice.removeMark)?.title}」</span>
+                  )}
+                  {!blockReason && zeroRisks.map((key) => (
+                    <span key={`risk-${key}`} className="fail-warning">将致{RESOURCE_META[key].label}归零</span>
+                  ))}
+                  {blockReason && <span className="requirement">{blockReason}</span>}
                 </span>
               </button>
             );

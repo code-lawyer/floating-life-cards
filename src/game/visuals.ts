@@ -1,5 +1,7 @@
-export type StaticSceneVisualId = 'origin' | 'growth-archive' | 'contract-table' | 'deck' | 'ending';
-export type SceneVisualId = StaticSceneVisualId | `growth-${number}` | `chapter-${string}` | `adult-${string}`;
+import type { FamilyTier } from './types';
+
+export type StaticSceneVisualId = 'origin' | 'contract-table' | 'deck' | 'ending';
+export type SceneVisualId = StaticSceneVisualId | `growth-${string}` | `chapter-${string}` | `adult-${string}`;
 export type SceneTone = 'childhood' | 'threshold' | 'adult' | 'aftermath';
 
 export interface SceneVisual {
@@ -18,14 +20,14 @@ interface VisualLayout {
 }
 
 const VISUAL_LAYOUTS: readonly VisualLayout[] = [
-  { desktopPosition: '50% 50%', mobilePosition: '48% 54%' },
-  { desktopPosition: '52% 47%', mobilePosition: '58% 51%' },
-  { desktopPosition: '48% 53%', mobilePosition: '43% 58%' },
-  { desktopPosition: '54% 49%', mobilePosition: '62% 55%' },
+  { desktopPosition: '50% 48%', mobilePosition: '50% 50%' },
+  { desktopPosition: '54% 46%', mobilePosition: '56% 50%' },
+  { desktopPosition: '48% 52%', mobilePosition: '44% 54%' },
+  { desktopPosition: '56% 48%', mobilePosition: '60% 52%' },
 ];
 
 function layoutFor(index: number): VisualLayout {
-  return VISUAL_LAYOUTS[index % VISUAL_LAYOUTS.length]!;
+  return VISUAL_LAYOUTS[Math.abs(index) % VISUAL_LAYOUTS.length]!;
 }
 
 function makeVisual(visual: Omit<SceneVisual, keyof VisualLayout>, layout: VisualLayout): SceneVisual {
@@ -33,73 +35,126 @@ function makeVisual(visual: Omit<SceneVisual, keyof VisualLayout>, layout: Visua
 }
 
 const SCENE_VISUALS: Record<StaticSceneVisualId, SceneVisual> = {
-  origin: makeVisual({ id: 'origin', src: './art/origin-key-art-v1.webp', alt: '清晨门口等待上学的旧书包', caption: '人生档案 00 · 故事还没有替你命名', tone: 'childhood' }, layoutFor(1)),
-  'growth-archive': makeVisual({ id: 'growth-archive', src: './art/growth-key-art-v1.webp', alt: '课后教室里同时发生的三种选择', caption: '成长档案 · 同一局面会留下不同的办法', tone: 'childhood' }, layoutFor(0)),
+  origin: makeVisual({ id: 'origin', src: './art/origin-key-art-v1.webp', alt: '清晨门口等待上学的旧书包', caption: '人生档案 00 · 家境是起点，不是终点', tone: 'childhood' }, layoutFor(1)),
   'contract-table': makeVisual({ id: 'contract-table', src: './art/contract-key-art-v1.webp', alt: '签字倒计时前摆在桌上的合同与工作装备', caption: '成年困局 · 世界已经把问题放到桌上', tone: 'adult' }, layoutFor(3)),
-  deck: makeVisual({ id: 'deck', src: './art/deck-key-art-v1.webp', alt: '从十四年童年档案中挑出八段随身记忆', caption: '十八岁 · 你开始决定哪些办法值得继续相信', tone: 'threshold' }, layoutFor(2)),
+  deck: makeVisual({ id: 'deck', src: './art/deck-key-art-v1.webp', alt: '摊开在桌上的十二张童年记忆档案', caption: '十八岁 · 带上哪些经历进入成年', tone: 'threshold' }, layoutFor(2)),
   ending: makeVisual({ id: 'ending', src: './art/ending-key-art-v1.webp', alt: '旧档案围着一本仍有许多空白页的人生册', caption: '人生档案 · 暂时结卷，不是停止生长', tone: 'aftermath' }, layoutFor(1)),
+};
+
+const GROWTH_ART_MAP: Record<string, string> = {
+  'growth-07': './art/growth-07-v1.webp',
+  'growth-09': './art/growth-09-v1.webp',
+  'growth-10': './art/growth-10-v1.webp',
+  'growth-12': './art/growth-12-v1.webp',
+  'growth-13': './art/growth-13-v1.webp',
+  'growth-13-affluent': './art/growth-13-affluent-v1.webp',
+  'growth-13-moderate': './art/growth-13-moderate-v1.webp',
+  'growth-14-sports': './art/growth-14-sports-v1.webp',
+  'growth-15': './art/growth-15-v1.webp',
+  'growth-16': './art/growth-16-v1.webp',
+  'growth-16-first-love': './art/growth-16-first-love-v1.webp',
+  'growth-17': './art/growth-17-v1.webp',
+  'adult-relationship-crossroad': './art/adult-relationship-crossroad-v1.webp',
+};
+
+const CHAPTER_ART_MAP: Record<string, string> = {
+  'first-job': './art/chapter-first-job-v1.webp',
+  city: './art/chapter-city-v1.webp',
+  trust: './art/chapter-trust-v1.webp',
+  turning: './art/chapter-turning-v1.webp',
+  proposal: './art/chapter-proposal-v1.webp',
+  'contract-terms': './art/contract-key-art-v1.webp',
+};
+
+const ADULT_ART_MAP: Record<string, string> = {
+  'first-salary': './art/adult-first-salary-v1.webp',
+  'friend-loan': './art/adult-friend-loan-v1.webp',
+  'night-class': './art/adult-night-class-v1.webp',
+  'lease-renewal': './art/adult-lease-renewal-v1.webp',
+  checkup: './art/adult-checkup-v1.webp',
+  'parent-call': './art/adult-parent-call-v1.webp',
+  'origin-echo': './art/adult-origin-echo-v1.webp',
+  'relationship-crossroad': './art/adult-relationship-crossroad-v1.webp',
+  'empty-week': './art/adult-empty-week-v1.webp',
+  'friend-startup': './art/adult-friend-startup-v1.webp',
+  'hometown-flat': './art/adult-hometown-flat-v1.webp',
+  'mentor-young': './art/adult-mentor-young-v1.webp',
+  'study-again': './art/adult-study-again-v1.webp',
+  'care-years': './art/adult-care-years-v1.webp',
+  'growth-09': './art/growth-09-v1.webp',
+  'growth-10': './art/growth-10-v1.webp',
+  'growth-15': './art/growth-15-v1.webp',
 };
 
 export function getSceneVisual(id: StaticSceneVisualId): SceneVisual {
   return SCENE_VISUALS[id];
 }
 
-export function getGrowthSceneVisual(age: number, title: string): SceneVisual {
-  if (!Number.isInteger(age) || age < 4 || age > 17) throw new Error(`没有为 ${age} 岁配置成长剧情视觉`);
+export function getOriginSceneVisual(tier: FamilyTier): SceneVisual {
+  if (tier === 'affluent') {
+    return makeVisual({
+      id: 'origin',
+      src: './art/growth-13-affluent-v1.webp',
+      alt: '暮色落地窗旁灯火温润的深木餐桌与规划册',
+      caption: '人生档案 00 · 富贵之家，筹码与期待并存',
+      tone: 'childhood',
+    }, layoutFor(1));
+  }
+  if (tier === 'humble') {
+    return makeVisual({
+      id: 'origin',
+      src: './art/growth-15-v1.webp',
+      alt: '暖灯下的家用账本、硬币、帆布围裙与旧书包',
+      caption: '人生档案 00 · 贫困人家，早熟与耐力并存',
+      tone: 'childhood',
+    }, layoutFor(2));
+  }
+  return SCENE_VISUALS.origin;
+}
+
+export function getGrowthSceneVisual(artId: string, age: number, title: string): SceneVisual {
+  const src = GROWTH_ART_MAP[artId];
+  if (!src) throw new Error(`没有为成长场景 ${artId} 配置剧情视觉`);
   return makeVisual({
-    id: `growth-${age}`,
-    src: `./art/growth-${String(age).padStart(2, '0')}-v1.webp`,
-    alt: `${age} 岁「${title}」：这个局面的三种选择`,
-    caption: `成长档案 ${String(age).padStart(2, '0')} · 同一局面会留下不同的办法`,
+    id: `growth-${artId}`,
+    src,
+    alt: `${age} 岁「${title}」`,
+    caption: `成长档案 ${String(age).padStart(2, '0')} · ${title}`,
     tone: 'childhood',
-  }, layoutFor(age - 4));
+  }, layoutFor(age));
 }
 
-const CHAPTER_IDS = ['first-job', 'city', 'trust', 'turning', 'proposal', 'contract-terms'] as const;
-const CHAPTER_ART: Record<(typeof CHAPTER_IDS)[number], string> = {
-  'first-job': './art/chapter-first-job-v1.webp', city: './art/chapter-city-v1.webp', trust: './art/chapter-trust-v1.webp',
-  turning: './art/chapter-turning-v1.webp', proposal: './art/chapter-proposal-v1.webp', 'contract-terms': './art/contract-key-art-v1.webp',
-};
-
-function chapterIndex(chapterId: string): number {
-  const index = CHAPTER_IDS.indexOf(chapterId as (typeof CHAPTER_IDS)[number]);
-  if (index < 0) throw new Error(`没有为成年牌局 ${chapterId} 配置剧情视觉`);
-  return index;
-}
-
-export function getChapterSceneVisual(chapterId: string, title: string): SceneVisual {
-  const index = chapterIndex(chapterId);
+export function getChapterSceneVisual(artChapterId: string, title: string): SceneVisual {
+  const src = CHAPTER_ART_MAP[artChapterId];
+  if (!src) throw new Error(`没有为成年牌局 ${artChapterId} 配置剧情视觉`);
   return makeVisual({
-    id: `chapter-${chapterId}`,
-    src: CHAPTER_ART[chapterId as (typeof CHAPTER_IDS)[number]],
-    alt: `成年牌局「${title}」的现场`, caption: `成年牌局 · ${title}`, tone: 'adult',
-  }, layoutFor(index));
+    id: `chapter-${artChapterId}`,
+    src,
+    alt: `成年牌局「${title}」的现场`,
+    caption: `成年牌局 · ${title}`,
+    tone: 'adult',
+  }, layoutFor(artChapterId.length));
 }
 
-export function getChapterResultSceneVisual(chapterId: string, title: string): SceneVisual {
-  const visual = getChapterSceneVisual(chapterId, title);
-  return { ...visual, id: `chapter-${chapterId}-result`, alt: `成年牌局「${title}」的结案现场`, caption: `结案档案 · ${title}`, tone: 'aftermath' };
-}
-
-const ADULT_EVENT_VISUAL_IDS = [
-  'first-salary', 'friend-loan', 'night-class', 'lease-renewal', 'checkup', 'outside-offer', 'parent-call',
-  'relationship-crossroad', 'empty-week', 'team-cut', 'friend-startup', 'hometown-flat', 'mentor-young', 'study-again', 'care-years',
-] as const;
-
-export function getAdultEventSceneVisual(eventId: string, age: number, title: string): SceneVisual {
-  // The same objects recur across a life; these plates are deliberate visual callbacks.
-  const echoArt: Record<string, string> = {
-    'repair-call': './art/growth-09-v1.webp',
-    'old-classmate': './art/adult-relationship-crossroad-v1.webp',
+export function getChapterResultSceneVisual(artChapterId: string, title: string): SceneVisual {
+  const visual = getChapterSceneVisual(artChapterId, title);
+  return {
+    ...visual,
+    id: `chapter-${artChapterId}-result`,
+    alt: `成年牌局「${title}」的结案现场`,
+    caption: `结案档案 · ${title}`,
+    tone: 'aftermath',
   };
-  if (echoArt[eventId]) return makeVisual({
-    id: `adult-${eventId}`, src: echoArt[eventId], alt: `${age} 岁「${title}」的旧事回响`,
-    caption: '旧事回响 · 同一段记忆，到了不同的人生现场', tone: 'adult',
-  }, layoutFor(eventId === 'repair-call' ? 1 : 2));
-  const index = ADULT_EVENT_VISUAL_IDS.indexOf(eventId as (typeof ADULT_EVENT_VISUAL_IDS)[number]);
-  if (index < 0) throw new Error(`没有为成年事件 ${eventId} 配置剧情视觉`);
+}
+
+export function getAdultEventSceneVisual(artId: string, age: number, title: string): SceneVisual {
+  const src = ADULT_ART_MAP[artId];
+  if (!src) throw new Error(`没有为成年事件 ${artId} 配置剧情视觉`);
   return makeVisual({
-    id: `adult-${eventId}`, src: `./art/adult-${eventId}-v1.webp`,
-    alt: `${age} 岁「${title}」：这个局面的三种选择`, caption: `成年生活档案 ${age} · 选择会留下新的生活状态`, tone: 'adult',
-  }, layoutFor(index));
+    id: `adult-${artId}`,
+    src,
+    alt: `${age} 岁「${title}」`,
+    caption: `成年档案 ${age} 岁 · ${title}`,
+    tone: 'adult',
+  }, layoutFor(age));
 }

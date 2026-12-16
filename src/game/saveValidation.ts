@@ -1,16 +1,29 @@
-import { CHAPTERS, GROWTH_EVENTS } from './content';
-import { ALL_ADULT_EVENTS as ADULT_EVENTS, ECHO_ADULT_EVENTS, getScheduledEcho, inferLegacyChoices, isKnownStoryChoice, remembersChoice, resolveGrowthEvent } from './story';
-import { ADULT_EVENTS_PER_CHAPTER, CONSTRAINT_FALLBACK, DECK_SIZE } from './constants';
-import { deriveStartingIdentity, getStartingIdentity } from './identities';
+import { ADULT_EVENTS_PER_CHAPTER, CHAPTER_COUNT, GROWTH_NODE_COUNT } from './constants';
+import { CHAPTERS_BY_IDENTITY } from './content';
+import { getArchetype, getStartingIdentity } from './identities';
+import { RESOURCE_KEYS } from './presentation';
 import { getPrototypeChapter } from './prototype';
-import type { AdultEventSlot, AdultMark, EncounterState, GameMode, GameState, LifeCard, Phase, ResourceKey, Resources, StartingIdentityId, Traits } from './types';
+import { ALL_ADULT_EVENTS } from './story';
+import type {
+  AdultEventSlot,
+  AdultMark,
+  EncounterState,
+  GameMode,
+  GameState,
+  LifeCard,
+  PassiveEffect,
+  Phase,
+  ResourceKey,
+  Resources,
+  StartingIdentityId,
+  Traits,
+} from './types';
 
 const PHASES = new Set<Phase>([
-  'title', 'origin', 'growth', 'growth-result', 'deck', 'identity', 'encounter', 'encounter-result',
-  'adult-event', 'adult-result', 'interlude', 'ending',
+  'title', 'origin', 'growth', 'growth-result', 'identity',
+  'encounter', 'encounter-result', 'adult-event', 'adult-result', 'ending',
 ]);
-const RESOURCE_KEYS = ['heart', 'money', 'bonds', 'pressure'] as const;
-const ADULT_PHASES: Phase[] = ['identity', 'encounter', 'encounter-result', 'adult-event', 'adult-result', 'interlude', 'ending'];
+const ADULT_PHASES: Phase[] = ['identity', 'encounter', 'encounter-result', 'adult-event', 'adult-result', 'ending'];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -24,7 +37,7 @@ function hasStrings(value: Record<string, unknown>, fields: string[]): boolean {
   return fields.every((field) => typeof value[field] === 'string');
 }
 
-function isOneOf(value: unknown, options: string[]): boolean {
+function isOneOf(value: unknown, options: readonly string[]): boolean {
   return typeof value === 'string' && options.includes(value);
 }
 
@@ -37,246 +50,197 @@ function isUniqueStringArray(value: unknown): value is string[] {
 }
 
 function isApproach(value: unknown): boolean {
-  return value === '洞察' || value === '行动' || value === '共情';
+  return isOneOf(value, ['洞察', '行动', '共情']);
 }
 
 function isResourceKey(value: unknown): value is ResourceKey {
-  return RESOURCE_KEYS.some((key) => value === key);
+  return isOneOf(value, RESOURCE_KEYS);
 }
 
 function isResources(value: unknown): value is Resources {
-  return isRecord(value) && RESOURCE_KEYS.every((key) => isInteger(value[key], 0, 9))
+  return isRecord(value)
+    && RESOURCE_KEYS.every((key) => isInteger(value[key], 0, 9))
     && Object.keys(value).every(isResourceKey);
+}
+
+function isResourceChanges(value: unknown): boolean {
+  return isRecord(value)
+    && Object.entries(value).every(([key, amount]) => isResourceKey(key) && isInteger(amount, -9, 9));
 }
 
 function isTraits(value: unknown): value is Traits {
   return isRecord(value) && ['insight', 'nerve', 'empathy'].every((key) => isInteger(value[key]));
 }
 
-function isResourceChanges(value: unknown): boolean {
-  return isRecord(value) && Object.entries(value).every(([key, amount]) => isResourceKey(key) && isInteger(amount, -9, 9));
+function isValidPassive(value: unknown): value is PassiveEffect {
+  if (!isRecord(value) || typeof value.kind !== 'string') return false;
+  switch (value.kind) {
+    case 'first-round':
+    case 'world':
+      return isInteger(value.amount, -9, 9);
+    case 'approach':
+      return isApproach(value.approach) && isInteger(value.amount, -9, 9);
+    case 'low-resource':
+      return (value.resource === 'any' || isResourceKey(value.resource)) && isInteger(value.max, 0, 9) && isInteger(value.amount, -9, 9);
+    case 'recovery':
+      return isOneOf(value.resource, ['heart', 'energy']) && isInteger(value.amount, -9, 9);
+    case 'free-redraw':
+    case 'narrative':
+      return true;
+    default:
+      return false;
+  }
 }
 
 function isValidCard(value: unknown): value is LifeCard {
-  if (!isRecord(value) || !hasStrings(value, ['id', 'title', 'memory']) || !value.id
-    || !isApproach(value.approach) || !isInteger(value.power) || !isInteger(value.guard)
-    || !(isInteger(value.originAge, 0, 120) || value.originAge === '出身' || value.originAge === '世界')
-    || !isStringArray(value.tags) || !isRecord(value.effect) || typeof value.effect.description !== 'string') return false;
-  const effect = value.effect;
-  if (effect.kind === 'resource') return isResourceKey(effect.resource) && isInteger(effect.amount, -9, 9);
-  return effect.kind === 'draw' || effect.kind === 'echo' || effect.kind === 'steady';
+  return isRecord(value)
+    && hasStrings(value, ['id', 'title', 'memory'])
+    && Boolean(value.id)
+    && isApproach(value.approach)
+    && isInteger(value.power, 1, 9)
+    && (isInteger(value.originAge, 0, 120) || isOneOf(value.originAge, ['出身', '格局', '世界']))
+    && (value.playCost === undefined || isResourceChanges(value.playCost));
 }
 
 function isValidMark(value: unknown): value is AdultMark {
-  if (!isRecord(value) || !hasStrings(value, ['id', 'title', 'description']) || !value.id
-    || !isOneOf(value.tone, ['good', 'bad', 'mixed']) || !isRecord(value.effect)) return false;
-  const effect = value.effect;
-  return isOneOf(effect.kind, ['approach', 'world', 'first-round', 'recovery', 'redraw', 'combo'])
-    && isInteger(effect.amount, -9, 9)
-    && (effect.approach === undefined || isApproach(effect.approach))
-    && (effect.kind !== 'approach' || isApproach(effect.approach));
+  return isRecord(value)
+    && hasStrings(value, ['id', 'title', 'description'])
+    && Boolean(value.id)
+    && isOneOf(value.tone, ['good', 'bad', 'plain'])
+    && isValidPassive(value.effect);
 }
 
 function isValidJournalEntry(value: unknown): boolean {
-  return isRecord(value) && hasStrings(value, ['stamp', 'title', 'body'])
+  return isRecord(value) && hasStrings(value, ['id', 'stamp', 'title', 'body'])
     && (value.tone === undefined || isOneOf(value.tone, ['good', 'bad', 'plain']));
 }
 
 function isValidScheduleSlot(value: unknown): value is AdultEventSlot {
   if (!isRecord(value)) return false;
-  const event = ADULT_EVENTS.find((item) => item.id === value.eventId);
+  const event = ALL_ADULT_EVENTS.find((item) => item.id === value.eventId);
   return Boolean(event && value.afterChapter === event.afterChapter && value.age === event.age);
+}
+
+function isValidOrigin(value: unknown): boolean {
+  if (value === null) return true;
+  return isRecord(value)
+    && isOneOf(value.tier, ['affluent', 'moderate', 'humble'])
+    && hasStrings(value, ['tierLabel', 'serial', 'place', 'household', 'texture', 'keepsake', 'sentence', 'summary', 'passiveTitle', 'passiveText'])
+    && isValidPassive(value.passive)
+    && isResources(value.initialResources);
 }
 
 function isValidGrowthResult(value: unknown, cardIds: Set<string>): boolean {
   if (value === null) return true;
-  return isRecord(value) && isInteger(value.age, 4, 17) && hasStrings(value, ['choice', 'text'])
-    && isValidCard(value.card) && cardIds.has(value.card.id) && isRecord(value.cost)
-    && isResourceKey(value.cost.resource) && isInteger(value.cost.amount, -9, 9) && typeof value.cost.text === 'string';
+  return isRecord(value)
+    && isInteger(value.nodeIndex, 0, GROWTH_NODE_COUNT - 1)
+    && isInteger(value.age, 4, 20)
+    && hasStrings(value, ['nodeTitle', 'artId', 'choice', 'costText', 'text'])
+    && isValidCard(value.card) && cardIds.has(value.card.id)
+    && isResourceChanges(value.changes);
 }
 
-function isValidAdultResult(value: unknown, cardIds: Set<string>): boolean {
+function isValidAdultResult(value: unknown): boolean {
   if (value === null) return true;
   return isRecord(value) && hasStrings(value, ['eventId', 'choice', 'outcome'])
-    && ADULT_EVENTS.some((event) => event.id === value.eventId) && isResourceChanges(value.changes)
+    && ALL_ADULT_EVENTS.some((event) => event.id === value.eventId)
+    && isResourceChanges(value.changes)
     && (value.mark === null || isValidMark(value.mark))
-    && (value.upgradedCardId === null || (typeof value.upgradedCardId === 'string' && cardIds.has(value.upgradedCardId)));
+    && (value.removedMarkTitle === null || typeof value.removedMarkTitle === 'string')
+    && (value.failedResource === null || isResourceKey(value.failedResource));
 }
 
 function isValidRoundRecord(value: unknown): boolean {
-  return isRecord(value) && hasStrings(value, ['cardTitle', 'intentTitle', 'text'])
-    && isInteger(value.playerScore) && isInteger(value.worldScore)
-    && isOneOf(value.outcome, ['win', 'loss', 'draw'])
-    && (value.comboText === undefined || typeof value.comboText === 'string')
-    && (value.masteredCard === undefined || typeof value.masteredCard === 'string');
+  return isRecord(value) && hasStrings(value, ['id', 'cardTitle', 'intentTitle', 'text'])
+    && isInteger(value.round, 1, 10)
+    && isInteger(value.playerScore) && isInteger(value.worldScore) && isInteger(value.progressGain)
+    && isOneOf(value.outcome, ['win', 'loss', 'draw']);
 }
 
-function isValidEncounter(value: unknown, deck: string[], mode: GameMode, identity: StartingIdentityId | null): value is EncounterState | null {
+function isValidEncounter(
+  value: unknown,
+  cardIds: string[],
+  mode: GameMode,
+  identity: StartingIdentityId | null,
+): value is EncounterState | null {
   if (value === null) return true;
-  if (!isRecord(value) || !isInteger(value.chapterIndex, 0, mode === 'prototype' ? 0 : CHAPTERS.length - 1)) return false;
-  const chapter = mode === 'prototype' ? (identity ? getPrototypeChapter(identity) : null) : CHAPTERS[value.chapterIndex];
+  if (!isRecord(value) || !isInteger(value.chapterIndex, 0, mode === 'prototype' ? 0 : CHAPTER_COUNT - 1)) return false;
+  const chapter = mode === 'prototype'
+    ? (identity ? getPrototypeChapter(identity) : null)
+    : (identity ? CHAPTERS_BY_IDENTITY[identity][value.chapterIndex] : null);
   if (!chapter || !isInteger(value.round, 1, chapter.rounds) || !isInteger(value.progress)
-    || typeof value.resolved !== 'boolean' || typeof value.won !== 'boolean'
-    || (!value.resolved && value.won) || typeof value.redrawUsed !== 'boolean' || typeof value.warmthUsed !== 'boolean') return false;
-  if (!isRecord(value.currentIntent) || !hasStrings(value.currentIntent, ['id', 'title', 'tell', 'text'])
-    || !isApproach(value.currentIntent.approach) || !isInteger(value.currentIntent.power)
+    || typeof value.resolved !== 'boolean'
+    || (value.resolved ? !isOneOf(value.resolution, ['cleared', 'compromised', 'reframed', 'exhausted']) : value.resolution !== null)
+    || typeof value.redrawUsed !== 'boolean') return false;
+  if (!isRecord(value.currentIntent) || !hasStrings(value.currentIntent, ['id', 'title', 'text'])
+    || !isApproach(value.currentIntent.approach)
+    || !isInteger(value.currentIntent.power)
     || value.currentIntent.id !== chapter.intents[value.round - 1]?.id) return false;
   if (!isRecord(value.climate) || !hasStrings(value.climate, ['id', 'title', 'description'])
-    || (value.climate.approachBoost !== undefined && !isApproach(value.climate.approachBoost))
-    || (value.climate.worldPower !== undefined && !isInteger(value.climate.worldPower, -9, 9))) return false;
-  if (!Array.isArray(value.records) || !value.records.every(isValidRoundRecord)
-    || value.records.length !== (value.resolved ? value.round : value.round - 1)
-    || !Array.isArray(value.approachHistory) || !value.approachHistory.every(isApproach)
-    || value.approachHistory.length !== Math.min(3, value.records.length)) return false;
-  if (!isStringArray(value.drawPile) || !isStringArray(value.hand) || !isStringArray(value.memoryPile)) return false;
-  const cardZones = [...value.drawPile, ...value.hand, ...value.memoryPile];
-  // 检查牌的守恒与归属，不能只检查“每张牌存在于人生牌册”。
-  if (cardZones.length !== deck.length || new Set(cardZones).size !== cardZones.length
-    || !cardZones.every((id) => deck.includes(id)) || (!value.resolved && value.hand.length === 0)) return false;
-  return value.warmthUsed
-    ? typeof value.warmthCardId === 'string' && deck.includes(value.warmthCardId)
-    : value.warmthCardId === null;
+    || !isOneOf(value.climate.tone, ['good', 'bad', 'plain'])
+    || !isValidPassive(value.climate.effect)) return false;
+  if (!Array.isArray(value.records) || !value.records.every(isValidRoundRecord)) return false;
+  if (!isStringArray(value.drawPile) || !isStringArray(value.hand) || !isStringArray(value.discardPile)) return false;
+  const cardZones = [...value.drawPile, ...value.hand, ...value.discardPile];
+  return cardZones.length === cardIds.length
+    && new Set(cardZones).size === cardZones.length
+    && cardZones.every((id) => cardIds.includes(id))
+    && (value.resolved || value.hand.length > 0);
 }
 
-/** 只在完整结构与跨字段引用都可用时，将外部 JSON 当作领域状态。 */
 export function isValidGameState(value: unknown, expectedMode: GameMode): value is GameState {
-  if (!isRecord(value) || value.version !== 7 || value.mode !== expectedMode
-    || !isOneOf(value.storyEdition, ['classic', 'echoes']) || !isRecord(value.storyChoices)
-    || !Object.entries(value.storyChoices).every(([key, choice]) => isKnownStoryChoice(key, choice))
+  if (!isRecord(value) || value.version !== 9 || value.mode !== expectedMode
     || !isInteger(value.seed, 0, 0xffffffff) || !isInteger(value.rng, 1, 0xffffffff)
     || typeof value.phase !== 'string' || !PHASES.has(value.phase as Phase)
-    || !isInteger(value.age, 4, 120) || !isResources(value.resources) || !isTraits(value.traits)) return false;
+    || !isInteger(value.growthIndex, 0, GROWTH_NODE_COUNT)
+    || !isInteger(value.age, 0, 120)
+    || (value.schoolTrack !== null && !isOneOf(value.schoolTrack, ['key-high', 'regular-high', 'vocational']))
+    || !isResources(value.resources) || !isTraits(value.traits)
+    || !isValidOrigin(value.origin)
+    || (value.failedResource !== null && !isResourceKey(value.failedResource))
+    || !isRecord(value.storyFlags) || !Object.values(value.storyFlags).every((v) => typeof v === 'string')) return false;
+
   if (value.startingIdentity !== null && (typeof value.startingIdentity !== 'string'
     || !getStartingIdentity(value.startingIdentity as StartingIdentityId))) return false;
+  if (value.archetypeId !== null && (typeof value.archetypeId !== 'string'
+    || !getArchetype(value.archetypeId as GameState['archetypeId']))) return false;
+
   if (!Array.isArray(value.cards) || !value.cards.every(isValidCard)) return false;
-  const cardIds = new Set<string>(value.cards.map((card) => card.id));
-  const storyChoices = value.storyChoices as Record<string, string>;
-  if (expectedMode === 'prototype' && Object.keys(storyChoices).length !== 0) return false;
-  for (const [key, choiceId] of Object.entries(storyChoices)) {
-    if (!key.startsWith('growth:')) continue;
-    const age = Number(key.slice(7));
-    const event = resolveGrowthEvent({ age, storyChoices, storyEdition: value.storyEdition as GameState['storyEdition'] });
-    if (!event?.choices.some((choice) => choice.id === choiceId)
-      || !value.cards.some((card) => card.originAge === age && card.id.startsWith(`${age}-${choiceId}-`))) return false;
-  }
-  if (expectedMode === 'story' && value.cards.some((card) => typeof card.originAge === 'number'
-    && !storyChoices[`growth:${card.originAge}`])) return false;
-  if (cardIds.size !== value.cards.length || !isUniqueStringArray(value.selectedDeck) || value.selectedDeck.length > DECK_SIZE
-    || !value.selectedDeck.every((id) => cardIds.has(id))) return false;
-  const selectedDeck = value.selectedDeck;
-  if (value.deckDraft !== null && (!isUniqueStringArray(value.deckDraft) || value.deckDraft.length > DECK_SIZE
-    || !value.deckDraft.every((id) => cardIds.has(id)))) return false;
-  if ((value.phase === 'interlude') !== (value.deckDraft !== null) || !Array.isArray(value.deckRevisions)) return false;
-  let previousRevision: { chapterIndex: number; after: string[] } | null = null;
-  for (const revision of value.deckRevisions) {
-    if (!isRecord(revision) || !isInteger(revision.chapterIndex, 1, CHAPTERS.length - 1)
-      || !isUniqueStringArray(revision.before) || !isUniqueStringArray(revision.after)
-      || revision.before.length !== DECK_SIZE || revision.after.length !== DECK_SIZE
-      || ![...revision.before, ...revision.after].every((id) => cardIds.has(id))) return false;
-    if (previousRevision && (revision.chapterIndex !== previousRevision.chapterIndex + 1
-      || revision.before.some((id, index) => id !== previousRevision!.after[index]))) return false;
-    previousRevision = { chapterIndex: revision.chapterIndex, after: revision.after };
-  }
-  if (previousRevision && (expectedMode !== 'story' || value.storyEdition !== 'echoes'
-    || !isRecord(value.encounter) || previousRevision.chapterIndex !== value.encounter.chapterIndex
-    || previousRevision.after.some((id, index) => id !== selectedDeck[index]))) return false;
-  if (!Array.isArray(value.chapterResults) || value.chapterResults.length > CHAPTERS.length
-    || !value.chapterResults.every((won) => typeof won === 'boolean')
-    || !Array.isArray(value.marks) || !value.marks.every(isValidMark)
-    || new Set(value.marks.map((mark) => mark.id)).size !== value.marks.length
-    || !Array.isArray(value.journal) || !value.journal.every(isValidJournalEntry)) return false;
-  if (!isRecord(value.cardExperience) || !Object.entries(value.cardExperience).every(([id, count]) => cardIds.has(id) && isInteger(count))
-    || !isUniqueStringArray(value.upgradedCards) || !value.upgradedCards.every((id) => cardIds.has(id))) return false;
-  if (value.origin !== null && (!isRecord(value.origin) || !hasStrings(value.origin, ['serial', 'place', 'household', 'texture', 'keepsake', 'sentence']))) return false;
-  if (!isValidGrowthResult(value.growthResult, cardIds) || !isValidAdultResult(value.adultEventResult, cardIds)
-    || (value.ending !== null && (!isRecord(value.ending) || !hasStrings(value.ending, ['title', 'kicker', 'text', 'postscript'])))) return false;
+  const cardIdList = value.cards.map((card) => card.id);
+  const cardIds = new Set<string>(cardIdList);
+  if (cardIds.size !== value.cards.length) return false;
+
+  if (!Array.isArray(value.chapterOutcomes) || value.chapterOutcomes.length > CHAPTER_COUNT
+    || !value.chapterOutcomes.every((item) => isOneOf(item, ['cleared', 'compromised', 'reframed', 'exhausted']))) return false;
+  if (!Array.isArray(value.marks) || !value.marks.every(isValidMark)
+    || new Set(value.marks.map((mark) => mark.id)).size !== value.marks.length) return false;
+  if (!Array.isArray(value.journal) || !value.journal.every(isValidJournalEntry)) return false;
+  if (!isRecord(value.cardUsage) || !Object.entries(value.cardUsage).every(([id, count]) => cardIds.has(id) && isInteger(count))) return false;
+  if (!isValidGrowthResult(value.growthResult, cardIds) || !isValidAdultResult(value.adultEventResult)) return false;
+  if (value.ending !== null && (!isRecord(value.ending) || !hasStrings(value.ending, ['title', 'kicker', 'text', 'postscript']))) return false;
+
   if (!Array.isArray(value.adultSchedule) || !value.adultSchedule.every(isValidScheduleSlot)
     || !isUniqueStringArray(value.adultEventsResolved)) return false;
-  const adultSchedule = value.adultSchedule;
-  const adultEventsResolved = value.adultEventsResolved;
-  const scheduledIds = new Set<string>(adultSchedule.map((slot) => slot.eventId));
-  if (expectedMode === 'story') {
-    const context = { cards: value.cards, storyChoices, storyEdition: value.storyEdition as GameState['storyEdition'] };
-    for (const event of ECHO_ADULT_EVENTS) {
-      if (adultSchedule.length > 0 && scheduledIds.has(event.id) !== (getScheduledEcho(context, event.afterChapter)?.id === event.id)) return false;
-    }
-    if (value.storyEdition === 'echoes' && value.adultEventsResolved.some((id) => !storyChoices[`adult:${id}`])) return false;
-  }
-  for (const key of Object.keys(storyChoices).filter((item) => item.startsWith('adult:'))) {
-    const id = key.slice(6);
-    if (!scheduledIds.has(id) || (!value.adultEventsResolved.includes(id)
-      && !(value.phase === 'adult-result' && value.activeAdultEventId === id))) return false;
-    const event = ADULT_EVENTS.find((item) => item.id === id);
-    const choice = event?.choices.find((item) => item.id === storyChoices[key]);
-    if (choice?.memoryRequirement && !remembersChoice({ storyChoices }, choice.memoryRequirement)) return false;
-    const verb = storyChoices[key] === CONSTRAINT_FALLBACK.id ? CONSTRAINT_FALLBACK.verb : choice?.verb;
-    if (isRecord(value.adultEventResult) && value.adultEventResult.eventId === id
-      && value.adultEventResult.choice !== verb) return false;
-  }
-  if (scheduledIds.size !== value.adultSchedule.length || !value.adultEventsResolved.every((id) => scheduledIds.has(id))
-    || (value.activeAdultEventId !== null && (typeof value.activeAdultEventId !== 'string'
-      || !scheduledIds.has(value.activeAdultEventId) || value.adultEventsResolved.includes(value.activeAdultEventId)))) return false;
-  if (!isValidEncounter(value.encounter, value.selectedDeck, expectedMode, value.startingIdentity as StartingIdentityId | null)) return false;
+  const scheduledIds = new Set<string>(value.adultSchedule.map((slot) => slot.eventId));
+  if (scheduledIds.size !== value.adultSchedule.length
+    || !value.adultEventsResolved.every((id) => scheduledIds.has(id))) return false;
+  if (value.activeAdultEventId !== null && (typeof value.activeAdultEventId !== 'string'
+    || !scheduledIds.has(value.activeAdultEventId) || value.adultEventsResolved.includes(value.activeAdultEventId))) return false;
+
+  if (!isValidEncounter(value.encounter, cardIdList, expectedMode, value.startingIdentity as StartingIdentityId | null)) return false;
 
   const phase = value.phase as Phase;
   const encounter = value.encounter;
-  if (expectedMode === 'story') {
-    if (adultSchedule.some((slot, index) => {
-      const previous = adultSchedule[index - 1];
-      return previous && (slot.afterChapter < previous.afterChapter
-        || (slot.afterChapter === previous.afterChapter && slot.age < previous.age));
-    }) || adultEventsResolved.some((id, index) => adultSchedule[index]?.eventId !== id)) return false;
-    if (!encounter) {
-      if (adultSchedule.length > 0 || adultEventsResolved.length > 0 || value.activeAdultEventId !== null) return false;
-    } else {
-      const beforeChapter = encounter.chapterIndex * ADULT_EVENTS_PER_CHAPTER;
-      const afterChapter = beforeChapter + ADULT_EVENTS_PER_CHAPTER;
-      const completed = adultEventsResolved.length;
-      if (completed < beforeChapter || completed > afterChapter) return false;
-      if ((phase === 'encounter' || phase === 'encounter-result') && completed !== beforeChapter) return false;
-      if (phase === 'adult-event' || phase === 'adult-result') {
-        if (completed >= afterChapter || value.activeAdultEventId !== adultSchedule[completed]?.eventId) return false;
-      } else if (value.activeAdultEventId !== null) return false;
-      if (phase === 'interlude' && completed !== afterChapter) return false;
-      if (phase === 'ending' && value.resources.heart > 0
-        && (encounter.chapterIndex !== CHAPTERS.length - 1 || completed !== afterChapter)) return false;
-    }
-  }
-  if (ADULT_PHASES.includes(phase) && (value.startingIdentity === null || value.selectedDeck.length !== DECK_SIZE)) return false;
-  if (expectedMode === 'prototype') {
-    if (!['encounter', 'encounter-result'].includes(phase) || value.adultSchedule.length !== 0 || value.activeAdultEventId !== null) return false;
-  } else if (phase !== 'title' && value.origin === null) return false;
-  if (['encounter', 'encounter-result', 'adult-event', 'adult-result', 'interlude', 'ending'].includes(phase)) {
+  if (ADULT_PHASES.includes(phase) && value.startingIdentity === null) return false;
+  if (expectedMode === 'story' && phase !== 'title' && value.origin === null) return false;
+  if (expectedMode === 'prototype' && !['encounter', 'encounter-result'].includes(phase)) return false;
+  if (['encounter', 'encounter-result', 'adult-event', 'adult-result', 'ending'].includes(phase)) {
     if (!encounter || encounter.resolved !== (phase !== 'encounter')
-      || value.chapterResults.length !== encounter.chapterIndex + (encounter.resolved ? 1 : 0)) return false;
-    if (expectedMode === 'story' && !CHAPTERS.every((_, index) => adultSchedule.filter((slot) => slot.afterChapter === index).length === ADULT_EVENTS_PER_CHAPTER)) return false;
+      || value.chapterOutcomes.length !== encounter.chapterIndex + (encounter.resolved ? 1 : 0)) return false;
+    if (expectedMode === 'story' && value.adultSchedule.length !== CHAPTER_COUNT * ADULT_EVENTS_PER_CHAPTER) return false;
   } else if (encounter !== null) return false;
-  if ((phase === 'growth' || phase === 'growth-result') && !GROWTH_EVENTS.some((event) => event.age === value.age)) return false;
-  if (phase === 'growth-result' && (!isRecord(value.growthResult) || value.growthResult.age !== value.age)) return false;
-  if (phase === 'deck' && value.cards.length < DECK_SIZE) return false;
-  if (phase === 'adult-event' || phase === 'adult-result') {
-    const event = ADULT_EVENTS.find((item) => item.id === value.activeAdultEventId);
-    if (!event || event.afterChapter !== encounter?.chapterIndex) return false;
-  }
-  if (phase === 'adult-result' && (!isRecord(value.adultEventResult) || value.adultEventResult.eventId !== value.activeAdultEventId)) return false;
-  if (phase === 'adult-result' && value.storyEdition === 'echoes' && !storyChoices[`adult:${value.activeAdultEventId}`]) return false;
-  if (phase === 'interlude' && (expectedMode !== 'story' || value.storyEdition !== 'echoes' || !encounter
-    || encounter.chapterIndex >= CHAPTERS.length - 1 || value.resources.heart <= 0
-    || value.activeAdultEventId !== null || value.adultEventResult !== null
-    || adultSchedule.some((slot) => slot.afterChapter === encounter.chapterIndex && !adultEventsResolved.includes(slot.eventId)))) return false;
+  if (phase === 'growth-result' && value.growthResult === null) return false;
+  if (phase === 'adult-result' && value.adultEventResult === null) return false;
   if (phase === 'ending' && value.ending === null) return false;
   return true;
-}
-
-export function migrateLegacyStory(value: unknown): unknown {
-  if (!isRecord(value) || ![4, 5, 6].includes(value.version as number) || value.mode !== 'story' || value.phase === 'interlude') return null;
-  if (!Array.isArray(value.cards) || !value.cards.every(isValidCard)) return null;
-  const migrated = { ...value, version: 7, deckDraft: null, deckRevisions: [],
-    ...(value.version === 6 ? {} : { storyEdition: 'classic', storyChoices: inferLegacyChoices(value.cards) }),
-  };
-  if (typeof value.phase === 'string' && ADULT_PHASES.includes(value.phase as Phase) && value.startingIdentity === null) {
-    if (!Array.isArray(value.cards) || !value.cards.every(isValidCard) || !isTraits(value.traits) || !isResources(value.resources)) return null;
-    return { ...migrated, startingIdentity: deriveStartingIdentity(value.cards, value.traits, value.resources).id };
-  }
-  return migrated;
 }

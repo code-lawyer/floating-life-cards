@@ -9,6 +9,8 @@ vite-error.log
 judge.log
 judge-error.log
 verification-*.png
+preview*.png
+.tmp-playtest-validation/
 playwright-report/
 test-results/
 blob-report/

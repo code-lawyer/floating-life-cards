@@ -1,34 +1,53 @@
-import { AgeRail } from '../components/AgeRail';
 import { ApproachMark } from '../components/ApproachMark';
-import { SceneArt } from '../components/SceneArt';
 import { MemoryEchoPanel } from '../components/MemoryEchoPanel';
-import { getGrowthEvent } from '../game/game';
+import { SceneArt } from '../components/SceneArt';
+import { GROWTH_NODE_COUNT } from '../game/constants';
+import { getGrowthNode } from '../game/game';
+import { resourceDeltaLabel, resourceDeltaTone } from '../game/presentation';
 import { getGrowthSceneVisual } from '../game/visuals';
 import type { Dispatch } from 'react';
-import type { GameAction, GameState } from '../game/types';
+import type { GameAction, GameState, ResourceKey } from '../game/types';
 
 export function GrowthScreen({ state, dispatch }: { state: GameState; dispatch: Dispatch<GameAction> }) {
-  const event = getGrowthEvent(state)!;
-  const visual = getGrowthSceneVisual(event.artAge ?? event.age, event.title);
+  const node = getGrowthNode(state)!;
+  const visual = getGrowthSceneVisual(node.artId, node.age, node.title);
+
   return (
-    <main className="screen growth-screen">
-      <AgeRail age={event.age} label={event.stage} />
-      <section className="screen__body">
-        <SceneArt visual={visual} />
-        <div className="chapter-line"><span>成长档案</span><span>第 {event.age - 3} / 14 年</span></div>
-        <h1 className="display-title">{event.title}</h1>
-        <p className="story-text">{event.text}</p>
-        <p className="story-question">{event.question}</p>
-        <MemoryEchoPanel state={state} echo={event.echo} />
+    <main className="stage-screen growth-screen">
+      <SceneArt visual={visual} />
+      <section className="stage-column">
+        <p className="eyebrow">{node.age} 岁 · {node.stage} · 第 {node.index + 1} / {GROWTH_NODE_COUNT} 站</p>
+        <h1 className="display-title">{node.title}</h1>
+        <p className="story-text">{node.text}</p>
+        <p className="story-question">{node.question}</p>
+        <MemoryEchoPanel state={state} echo={node.echo} />
+
         <div className="choice-list" aria-label="选择你的做法">
-          {event.choices.map((choice) => (
-            <button className="choice" key={choice.id} onClick={() => dispatch({ type: 'CHOOSE_GROWTH', choiceId: choice.id })}>
-              <span className="choice__copy"><b>{choice.verb}</b><small>{choice.detail}</small></span>
-              <ApproachMark approach={choice.approach} />
-            </button>
-          ))}
+          {node.choices.map((choice) => {
+            const deltas = (Object.entries(choice.changes) as Array<[ResourceKey, number]>).filter(([, val]) => val !== 0);
+            return (
+              <button
+                type="button"
+                className="choice"
+                key={choice.id}
+                onClick={() => dispatch({ type: 'CHOOSE_GROWTH', choiceId: choice.id })}
+              >
+                <span className="choice__copy">
+                  <b>{choice.verb}</b>
+                  <small>{choice.detail}</small>
+                </span>
+                <span className="choice__tags">
+                  <ApproachMark approach={choice.approach} />
+                  {deltas.map(([key, value]) => (
+                    <span className={`delta-pill delta--${resourceDeltaTone(key, value)}`} key={key}>
+                      {resourceDeltaLabel(key, value)}
+                    </span>
+                  ))}
+                </span>
+              </button>
+            );
+          })}
         </div>
-        <p className="fine-print">你一定会得到一张与选择有关的牌；代价将在选择后揭晓。</p>
       </section>
     </main>
   );

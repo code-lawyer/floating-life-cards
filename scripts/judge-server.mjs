@@ -5,8 +5,20 @@ const host = process.env.JUDGE_HOST || '127.0.0.1';
 const baseUrl = (process.env.LLM_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
 const model = process.env.LLM_MODEL || '';
 const apiKey = process.env.LLM_API_KEY || '';
+// 开发服、试玩预览、桌面 file://（Origin 为 null）、Android https://localhost、iOS capacitor://localhost。
+// null 只在回环地址上默认放行；公开监听时必须显式配置来源，避免不透明来源使用模型密钥。
+const loopbackHosts = new Set(['127.0.0.1', 'localhost', '::1']);
+const defaultOrigins = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:4173',
+  'http://127.0.0.1:4173',
+  'https://localhost',
+  'capacitor://localhost',
+];
+if (loopbackHosts.has(host)) defaultOrigins.push('null');
 const allowedOrigins = new Set(
-  (process.env.JUDGE_ALLOWED_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173')
+  (process.env.JUDGE_ALLOWED_ORIGINS || defaultOrigins.join(','))
     .split(',').map((value) => value.trim()).filter(Boolean),
 );
 const requests = new Map();
@@ -105,7 +117,7 @@ const server = http.createServer(async (request, response) => {
   try {
     const payload = await readJson(request);
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 20_000);
+    const timeout = setTimeout(() => controller.abort(), 8_000);
     try {
       const upstream = await fetch(`${baseUrl}/chat/completions`, {
         method: 'POST',
@@ -137,8 +149,19 @@ const server = http.createServer(async (request, response) => {
       clearTimeout(timeout);
     }
   } catch (error) {
-    const message = error instanceof Error && error.message === 'BODY_TOO_LARGE' ? 'Request body is too large.' : 'Judge request failed.';
-    send(response, 400, { error: message }, origin);
+    if (error instanceof Error && error.message === 'BODY_TOO_LARGE') {
+      send(response, 413, { error: 'Request body is too large.' }, origin);
+      return;
+    }
+    if (error instanceof Error && error.message === 'INVALID_JSON') {
+      send(response, 400, { error: 'Invalid JSON request body.' }, origin);
+      return;
+    }
+    if (error instanceof Error && error.name === 'AbortError') {
+      send(response, 504, { error: 'LLM upstream timed out.' }, origin);
+      return;
+    }
+    send(response, 502, { error: 'Judge request failed.' }, origin);
   }
 });
 

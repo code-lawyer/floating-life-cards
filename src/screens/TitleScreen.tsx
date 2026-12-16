@@ -1,58 +1,55 @@
 import { STARTING_IDENTITIES } from '../game/identities';
 import type { StartingIdentityId } from '../game/types';
 
-export function TitleScreen({ onStart, onGuide, onPrototype, playtestOnly }: {
+export function TitleScreen({
+  hasSave,
+  showPlaytestEntry,
+  onStart,
+  onContinue,
+  onWiki,
+  onStartPrototype,
+}: {
+  hasSave: boolean;
+  showPlaytestEntry: boolean;
   onStart: () => void;
-  onGuide: () => void;
-  onPrototype: (identityId: StartingIdentityId) => void;
-  playtestOnly: boolean;
+  onContinue: () => void;
+  onWiki: () => void;
+  onStartPrototype: (identityId: StartingIdentityId) => void;
 }) {
-  if (playtestOnly) {
-    return (
-      <main className="title-screen title-screen--playtest">
-        <div className="title-screen__register" aria-hidden="true">P1 / 成年牌局 / 固定身份</div>
-        <p className="eyebrow">阶段 1 · 核心规则验证</p>
-        <h1>浮生<br />牌局</h1>
-        <section className="prototype-entry prototype-entry--playtest" aria-labelledby="prototype-entry-title">
-          <header><span>本轮试玩入口</span><h2 id="prototype-entry-title">成年困局规则试玩</h2></header>
-          <p>本轮不会经历童年，也不会根据童年生成身份。请按主持人分配，选择一个固定起手身份，直接进入24岁的合同牌局。</p>
-          <div>
-            {STARTING_IDENTITIES.map((identity) => (
-              <button key={identity.id} onClick={() => onPrototype(identity.id)} aria-label={`以${identity.title}开始原型`}>
-                <b>{identity.title}</b><span>{identity.passiveText}</span>
-              </button>
-            ))}
-          </div>
-          <button className="text-button prototype-entry__guide" onClick={onGuide}>先读成年牌局规则</button>
-        </section>
-      </main>
-    );
-  }
-
   return (
-    <main className="title-screen">
-      <img
-        className="title-key-art"
-        src="./art/title-key-art-v1.webp"
-        alt=""
-        aria-hidden="true"
-        decoding="async"
-        fetchPriority="high"
-      />
-      <div className="title-screen__register" aria-hidden="true">出生登记 / 未定级 / 普通人</div>
-      <p className="eyebrow">一款人生故事与选择牌局</p>
-      <h1>浮生<br />牌局</h1>
-      <p className="title-screen__thesis">从四岁开始，<br />为十八岁后的自己攒一手牌。</p>
-      <div className="title-screen__rule">
-        <p>没有天选身份。</p>
-        <p>每次选择都会留下牌，也会收走一点什么。</p>
-        <p>世界不保证公平，但承认你出过的每一张牌。</p>
+    <main className={`title-screen ${showPlaytestEntry ? 'title-screen--playtest' : ''}`}>
+      <img className="title-key-art" src="./art/title-key-art-v1.webp" alt="" decoding="async" />
+      <div className="title-stage">
+        <p className="eyebrow">人生选择与克制卡牌</p>
+        <h1>浮生<br />牌局</h1>
+        <p className="title-screen__thesis">
+          从零岁家境出发，走过童年十站与五场成年风浪。用牌力克制与一路攒下的被动，守住心气、余钱、人情与精力。
+        </p>
+
+        <div className="title-actions">
+          {hasSave && (
+            <button type="button" className="primary-button" onClick={onContinue}>继续这一段人生</button>
+          )}
+          <button type="button" className={hasSave ? 'secondary-button' : 'primary-button'} onClick={onStart}>
+            {hasSave ? '重新登记出生' : '登记出生'}
+          </button>
+          <button type="button" className="text-button" onClick={onWiki}>规则百科</button>
+        </div>
+
+        {showPlaytestEntry && (
+          <section className="prototype-entry" aria-label="成年单章试玩入口">
+            <p className="eyebrow">试玩直达</p>
+            <div>
+              {STARTING_IDENTITIES.map((identity) => (
+                <button type="button" key={identity.id} onClick={() => onStartPrototype(identity.id)}>
+                  <b>{identity.title}</b>
+                  <span>{identity.passiveText}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
-      <div className="title-actions">
-        <button className="primary-button primary-button--large" onClick={onStart}>登记出生</button>
-        <button className="text-button" onClick={onGuide}>先读玩法说明</button>
-      </div>
-      <p className="title-screen__save-note">进度自动保存在本机 · 单局约 35–50 分钟</p>
     </main>
   );
 }

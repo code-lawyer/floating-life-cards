@@ -1,24 +1,11 @@
 import { describe, expectTypeOf, it } from 'vitest';
-import type { CardEffect, GameAction, ResourceKey } from './types';
+import type { GameState, LifeCard, PassiveEffect, Resources } from './types';
 
-// Vitest执行测试，生产构建中的tsc负责验证这些编译期契约。
-describe('领域类型约束', () => {
-  it('重开动作必须携带种子', () => {
-    expectTypeOf<Extract<GameAction, { type: 'RESTART' }>>().toEqualTypeOf<{ type: 'RESTART'; seed: number }>();
-  });
-
-  it('资源效果必须同时带资源名和数值', () => {
-    expectTypeOf<Extract<CardEffect, { kind: 'resource' }>>().toEqualTypeOf<{
-      kind: 'resource'; resource: ResourceKey; amount: number; description: string;
-    }>();
-    expectTypeOf<{ kind: 'resource'; description: string }>().not.toMatchTypeOf<CardEffect>();
-    expectTypeOf<{ kind: 'resource'; resource: ResourceKey; description: string }>().not.toMatchTypeOf<CardEffect>();
-    expectTypeOf<{ kind: 'resource'; amount: number; description: string }>().not.toMatchTypeOf<CardEffect>();
-  });
-
-  it('非资源效果不要求资源字段', () => {
-    expectTypeOf<{ kind: 'draw'; description: string }>().toMatchTypeOf<CardEffect>();
-    expectTypeOf<{ kind: 'echo'; description: string }>().toMatchTypeOf<CardEffect>();
-    expectTypeOf<{ kind: 'steady'; description: string }>().toMatchTypeOf<CardEffect>();
+describe('v3.0 核心类型契约', () => {
+  it('四项正向资源与精简卡牌结构类型一致', () => {
+    expectTypeOf<keyof Resources>().toEqualTypeOf<'heart' | 'money' | 'bonds' | 'energy'>();
+    expectTypeOf<LifeCard['power']>().toEqualTypeOf<number>();
+    expectTypeOf<PassiveEffect['kind']>().toEqualTypeOf<'first-round' | 'approach' | 'world' | 'low-resource' | 'recovery' | 'free-redraw' | 'narrative'>();
+    expectTypeOf<GameState['version']>().toEqualTypeOf<9>();
   });
 });

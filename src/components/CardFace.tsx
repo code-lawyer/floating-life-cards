@@ -1,40 +1,60 @@
 import { ApproachMark } from './ApproachMark';
-import type { LifeCard } from '../game/types';
+import { APPROACH_CLASS, resourceDeltaLabel, resourceDeltaTone } from '../game/presentation';
+import type { LifeCard, ResourceKey } from '../game/types';
 
-export function CardFace({ card, selected, disabled, onClick, actionPrefix, describedBy, compact = false, experience = 0, upgraded = false }: {
+/** 极简记忆牌面：做法 + 年龄 + 牌名 + 一句记忆 + 唯一数字（牌力）+ 可选代价。 */
+export function CardFace({
+  card,
+  onClick,
+  disabled = false,
+  compact = false,
+  actionPrefix,
+  describedBy,
+}: {
   card: LifeCard;
-  selected?: boolean;
-  disabled?: boolean;
   onClick?: () => void;
+  disabled?: boolean;
+  compact?: boolean;
   actionPrefix?: string;
   describedBy?: string;
-  compact?: boolean;
-  experience?: number;
-  upgraded?: boolean;
 }) {
-  const content = (
-    <>
-      <div className="card__topline">
+  const Tag = onClick ? 'button' : 'article';
+  const ageText = typeof card.originAge === 'number'
+    ? `${card.originAge} 岁`
+    : card.originAge === '出身'
+      ? '出身牌'
+      : card.originAge === '格局'
+        ? '格局牌'
+        : card.originAge;
+  const costEntries = card.playCost
+    ? (Object.entries(card.playCost) as Array<[ResourceKey, number]>).filter(([, value]) => value !== 0)
+    : [];
+
+  return (
+    <Tag
+      type={onClick ? 'button' : undefined}
+      disabled={onClick ? disabled : undefined}
+      onClick={onClick}
+      aria-describedby={onClick ? describedBy : undefined}
+      className={`life-card life-card--${APPROACH_CLASS[card.approach]} ${compact ? 'life-card--compact' : ''}`}
+    >
+      {onClick && actionPrefix && <span className="visually-hidden">{actionPrefix}</span>}
+      <div className="life-card__top">
         <ApproachMark approach={card.approach} />
-        <span className="card__age">{typeof card.originAge === 'number' ? `${card.originAge} 岁` : card.originAge === '世界' ? '世界牌' : '出身牌'}</span>
+        <span className="life-card__age">{ageText}</span>
       </div>
-      {(experience > 0 || upgraded) && <span className={`card__mastery ${upgraded ? 'card__mastery--done' : ''}`}>{upgraded ? '已淬炼 · 牌力 +1' : `熟练 ${experience} / 2`}</span>}
       <h3>{card.title}</h3>
-      <p className="card__memory">{card.memory}</p>
-      <p className="card__effect">{card.effect.description}</p>
-      <div className="card__numbers" aria-label={`牌力 ${card.power + (upgraded ? 1 : 0)}，守势 ${card.guard}`}>
-        <span>牌力 <b>{card.power + (upgraded ? 1 : 0)}</b></span>
-        <span>守势 <b>{card.guard}</b></span>
+      <p className="life-card__memory">{card.memory}</p>
+      <div className="life-card__foot">
+        <strong className="life-card__power">牌力 {card.power}</strong>
+        {costEntries.length > 0 && (
+          <span className="life-card__cost">
+            {costEntries.map(([key, value]) => (
+              <em key={key} className={`delta--${resourceDeltaTone(key, value)}`}>{resourceDeltaLabel(key, value)}</em>
+            ))}
+          </span>
+        )}
       </div>
-    </>
+    </Tag>
   );
-  if (onClick) {
-    return (
-      <button className={`life-card ${compact ? 'life-card--compact' : ''} ${selected ? 'life-card--selected' : ''}`} disabled={disabled} onClick={onClick} aria-describedby={describedBy} aria-pressed={selected}>
-        {actionPrefix && <span className="visually-hidden">{actionPrefix} </span>}
-        {content}
-      </button>
-    );
-  }
-  return <article className="life-card">{content}</article>;
 }
