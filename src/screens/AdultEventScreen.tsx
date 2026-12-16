@@ -1,7 +1,7 @@
 import { LifeMarkTag } from '../components/LifeMarkTag';
 import { MemoryEchoPanel } from '../components/MemoryEchoPanel';
 import { SceneArt } from '../components/SceneArt';
-import { getAdultChoiceBlockReason, getAdultChoices, getAdultEvent } from '../game/game';
+import { effectiveChanges, getAdultChoiceBlockReason, getAdultChoices, getAdultEvent, previewMarks } from '../game/game';
 import { RESOURCE_KEYS, RESOURCE_META, resourceDeltaLabel, resourceDeltaTone } from '../game/presentation';
 import { getAdultEventSceneVisual } from '../game/visuals';
 import type { Dispatch } from 'react';
@@ -31,7 +31,9 @@ export function AdultEventScreen({ state, dispatch }: { state: GameState; dispat
         <div className="choice-list" aria-label="选择你的回应">
           {choices.map((choice) => {
             const blockReason = getAdultChoiceBlockReason(state, choice);
-            const deltas = (Object.entries(choice.changes) as Array<[ResourceKey, number]>).filter(([, val]) => val !== 0);
+            const { gainedMark, removedMark } = previewMarks(state, choice);
+            const changes = blockReason ? choice.changes : effectiveChanges(state.resources, choice.changes);
+            const deltas = Object.entries(changes) as Array<[ResourceKey, number]>;
             const zeroRisks = RESOURCE_KEYS.filter((key) => {
               const delta = choice.changes[key] ?? 0;
               return delta < 0 && state.resources[key] + delta <= 0;
@@ -47,6 +49,7 @@ export function AdultEventScreen({ state, dispatch }: { state: GameState; dispat
                 <span className="choice__copy">
                   <b>{choice.verb}</b>
                   <small>{choice.detail}</small>
+                  {choice.mark?.tone === 'bad' && <small>{choice.mark.description}</small>}
                 </span>
                 <span className="choice__tags">
                   {deltas.map(([key, value]) => (
@@ -54,14 +57,16 @@ export function AdultEventScreen({ state, dispatch }: { state: GameState; dispat
                       {resourceDeltaLabel(key, value)}
                     </span>
                   ))}
-                  {choice.mark && <span className="mark-gain">得「{choice.mark.title}」</span>}
-                  {choice.removeMark && state.marks.some((mark) => mark.id === choice.removeMark) && (
-                    <span className="delta-pill delta--positive">卸下「{state.marks.find((m) => m.id === choice.removeMark)?.title}」</span>
+                  {choice.mark && <span className="mark-gain">
+                    {gainedMark ? `得「${gainedMark.title}」` : `已有「${choice.mark.title}」，不叠加`}
+                  </span>}
+                  {removedMark && (
+                    <span className="delta-pill delta--positive">卸下「{removedMark.title}」</span>
                   )}
                   {!blockReason && zeroRisks.map((key) => (
                     <span key={`risk-${key}`} className="fail-warning">将致{RESOURCE_META[key].label}归零</span>
                   ))}
-                  {blockReason && <span className="requirement">{blockReason}</span>}
+                  {blockReason && <span className="requirement">未解锁 · {blockReason}</span>}
                 </span>
               </button>
             );

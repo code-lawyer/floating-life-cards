@@ -23,3 +23,10 @@ afterEach(() => {
 });
 
 Object.defineProperty(window, 'scrollTo', { value: vi.fn(), writable: true });
+Object.defineProperty(window, 'scrollBy', { value: vi.fn(), writable: true });
+// jsdom has no lock manager or other tabs. Browser tests exercise real Web
+// Locks, the IndexedDB fallback, and the case where both are unavailable.
+Object.defineProperty(navigator, 'locks', {
+  configurable: true,
+  value: { request: async (_name: string, _options: LockOptions, run: () => void) => run() },
+});

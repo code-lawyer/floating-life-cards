@@ -7,10 +7,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // 运行真实中转入口，替换HTTP监听和上游网络，避免测试访问模型服务或真实密钥。
 const source = readFileSync(path.resolve('scripts/judge-server.mjs'), 'utf8').replace("import http from 'node:http';", '');
 
-function requestJudge(fetch: typeof globalThis.fetch, options: { origin?: string; env?: Record<string, string> } = {}) {
+function requestJudge(fetch: typeof globalThis.fetch, options: { origin?: string; address?: string; host?: string; env?: Record<string, string> } = {}) {
   const request = Object.assign(new EventEmitter(), {
-    method: 'POST', url: '/judge', headers: { origin: options.origin ?? 'http://localhost:5173' },
-    socket: { remoteAddress: '127.0.0.1' },
+    method: 'POST', url: '/judge', headers: { origin: options.origin ?? 'http://localhost:5173', host: options.host ?? 'localhost:8787' },
+    socket: { remoteAddress: options.address ?? '127.0.0.1' },
   });
   const response = { writeHead: vi.fn(), end: vi.fn() };
   let handleRequest!: (request: EventEmitter, res: typeof response) => Promise<void>;
@@ -32,7 +32,7 @@ describe('叙事中转的来源', () => {
   const allowed = [
     ['开发服', 'http://127.0.0.1:5173'],
     ['试玩预览', 'http://localhost:4173'],
-    ['桌面 file 页面', 'null'],
+    ['游戏桌面窗口', 'app://floating-life-cards'],
     ['Android WebView', 'https://localhost'],
     ['iOS WebView', 'capacitor://localhost'],
   ] as const;
@@ -43,6 +43,19 @@ describe('叙事中转的来源', () => {
     await pending;
     expect(fetch).toHaveBeenCalledOnce();
     expect(response.writeHead).toHaveBeenCalledWith(200, expect.objectContaining({ 'Access-Control-Allow-Origin': origin }));
+  });
+
+  it.each([
+    { origin: '' }, { origin: 'null' },
+    { origin: 'app://floating-life-cards', host: 'remote.example:8787' },
+    { origin: 'app://floating-life-cards', address: '192.0.2.1' },
+    { origin: 'app://floating-life-cards', env: { JUDGE_HOST: '0.0.0.0', JUDGE_ALLOWED_ORIGINS: 'app://floating-life-cards' } },
+  ])('缺少可信的本机上下文时禁止桌面来源 %j', async (options) => {
+    const fetch = vi.fn<typeof globalThis.fetch>();
+    const { pending, response } = requestJudge(fetch, options);
+    await pending;
+    expect(fetch).not.toHaveBeenCalled();
+    expect(response.writeHead).toHaveBeenCalledWith(403, expect.any(Object));
   });
 
   it('拒绝名单之外的网页来源', async () => {

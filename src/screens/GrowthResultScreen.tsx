@@ -1,7 +1,7 @@
 import { CardFace } from '../components/CardFace';
 import { SceneArt } from '../components/SceneArt';
 import { GROWTH_NODE_COUNT } from '../game/constants';
-import { SCHOOL_TRACK_LABEL, resourceDeltaLabel, resourceDeltaTone } from '../game/presentation';
+import { SCHOOL_TRACK_LABEL, resultDeltaLabel, resourceDeltaTone } from '../game/presentation';
 import { getGrowthSceneVisual } from '../game/visuals';
 import type { Dispatch } from 'react';
 import type { GameAction, GameState, ResourceKey } from '../game/types';
@@ -9,14 +9,14 @@ import type { GameAction, GameState, ResourceKey } from '../game/types';
 export function GrowthResultScreen({ state, dispatch }: { state: GameState; dispatch: Dispatch<GameAction> }) {
   const result = state.growthResult!;
   const visual = getGrowthSceneVisual(result.artId, result.age, result.nodeTitle);
-  const deltaEntries = (Object.entries(result.changes) as Array<[ResourceKey, number]>).filter(([, val]) => val !== 0);
+  const deltaEntries = Object.entries(result.changes) as Array<[ResourceKey, number]>;
   const isFinalNode = result.nodeIndex >= GROWTH_NODE_COUNT - 1;
 
   return (
     <main className="stage-screen result-screen">
       <SceneArt visual={visual} />
       <section className="stage-column">
-        <p className="eyebrow">{result.age} 岁 · 已写入档案</p>
+        <p className="eyebrow">{result.age} 岁 · 成长记录</p>
         <h1 className="display-title">{result.choice}</h1>
         <p className="lead">{result.text}</p>
 
@@ -25,7 +25,7 @@ export function GrowthResultScreen({ state, dispatch }: { state: GameState; disp
             {result.trackEffect && <span className="track-pill">去向：{SCHOOL_TRACK_LABEL[result.trackEffect]}</span>}
             {deltaEntries.map(([key, value]) => (
               <span className={`delta-pill delta--${resourceDeltaTone(key, value)}`} key={key}>
-                {resourceDeltaLabel(key, value)}
+                {resultDeltaLabel(key, value, state.resources[key], !!result.changesApplied, 1)}
               </span>
             ))}
           </div>

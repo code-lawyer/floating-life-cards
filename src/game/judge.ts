@@ -11,6 +11,17 @@ interface JudgeAdapter {
   narrate(request: JudgeRequest, signal?: AbortSignal): Promise<string | null>;
 }
 
+export function validJudgeEndpoint(value: string): boolean {
+  try {
+    const url = new URL(value.trim());
+    if (url.username || url.password || url.search || url.hash) return false;
+    return url.protocol === 'https:' ||
+      (url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname));
+  } catch {
+    return false;
+  }
+}
+
 class LocalJudge implements JudgeAdapter {
   async narrate(): Promise<null> {
     return null;
@@ -29,6 +40,9 @@ class RemoteJudge implements JudgeAdapter {
     try {
       const response = await fetch(this.endpoint, {
         method: 'POST',
+        credentials: 'omit',
+        redirect: 'error',
+        referrerPolicy: 'no-referrer',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           task: 'floating-life-cards-narration',
@@ -51,6 +65,6 @@ class RemoteJudge implements JudgeAdapter {
 }
 
 export async function requestJudgeNarration(endpoint: string, request: JudgeRequest, signal?: AbortSignal): Promise<string | null> {
-  const adapter: JudgeAdapter = endpoint.trim() ? new RemoteJudge(endpoint.trim()) : new LocalJudge();
+  const adapter: JudgeAdapter = validJudgeEndpoint(endpoint) ? new RemoteJudge(endpoint.trim()) : new LocalJudge();
   return adapter.narrate(request, signal);
 }

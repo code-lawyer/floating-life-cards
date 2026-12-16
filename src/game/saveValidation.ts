@@ -1,9 +1,10 @@
-import { ADULT_EVENTS_PER_CHAPTER, CHAPTER_COUNT, GROWTH_NODE_COUNT } from './constants';
+import { ADULT_EVENTS_PER_CHAPTER, CHAPTER_COUNT, GROWTH_NODE_COUNT, HAND_SIZE } from './constants';
+import { getChapter, getWorldPower, scoreRound } from './game';
 import { CHAPTERS_BY_IDENTITY } from './content';
 import { getArchetype, getStartingIdentity } from './identities';
 import { RESOURCE_KEYS } from './presentation';
 import { getPrototypeChapter } from './prototype';
-import { ALL_ADULT_EVENTS } from './story';
+import { ALL_ADULT_EVENTS, getScheduledEchoEvent, resolveGrowthNode } from './story';
 import type {
   AdultEventSlot,
   AdultMark,
@@ -137,6 +138,8 @@ function isValidGrowthResult(value: unknown, cardIds: Set<string>): boolean {
     && isInteger(value.age, 4, 20)
     && hasStrings(value, ['nodeTitle', 'artId', 'choice', 'costText', 'text'])
     && isValidCard(value.card) && cardIds.has(value.card.id)
+    && (value.changesApplied === undefined || value.changesApplied === true)
+    && (value.trackEffect === undefined || isOneOf(value.trackEffect, ['key-high', 'regular-high', 'vocational']))
     && isResourceChanges(value.changes);
 }
 
@@ -144,6 +147,7 @@ function isValidAdultResult(value: unknown): boolean {
   if (value === null) return true;
   return isRecord(value) && hasStrings(value, ['eventId', 'choice', 'outcome'])
     && ALL_ADULT_EVENTS.some((event) => event.id === value.eventId)
+    && (value.changesApplied === undefined || value.changesApplied === true)
     && isResourceChanges(value.changes)
     && (value.mark === null || isValidMark(value.mark))
     && (value.removedMarkTitle === null || typeof value.removedMarkTitle === 'string')
@@ -185,7 +189,89 @@ function isValidEncounter(
   return cardZones.length === cardIds.length
     && new Set(cardZones).size === cardZones.length
     && cardZones.every((id) => cardIds.includes(id))
-    && (value.resolved || value.hand.length > 0);
+    && value.hand.length === HAND_SIZE - Number(value.resolved && value.resolution !== 'reframed');
+}
+
+function hasConsistentRounds(state: GameState): boolean {
+  const encounter = state.encounter!;
+  const chapter = getChapter(state)!;
+  const { currentIntent, round, records, resolution, progress } = encounter;
+  const intent = chapter.intents[round - 1]!;
+  if (currentIntent.title !== intent.title || currentIntent.text !== intent.text
+    || currentIntent.approach !== intent.approach || currentIntent.power !== intent.power) return false;
+  // A player can leave the table before playing the current round.
+  const left = resolution === 'reframed';
+  if (left && (state.mode !== 'story' || round < 2)) return false;
+  if (records.length !== round - Number(!encounter.resolved || left)) return false;
+  const atTable = state.phase === 'encounter' || state.phase === 'encounter-result';
+  if (atTable && state.age !== chapter.year) return false;
+  let total = 0;
+  for (const [i, record] of records.entries()) {
+    const world = chapter.intents[i]!;
+    const { outcome, progressGain } = scoreRound(record.playerScore, record.worldScore);
+    if (total >= chapter.target || record.round !== i + 1 || record.id !== `c${encounter.chapterIndex}-r${i + 1}`
+      || record.intentTitle !== world.title || !state.cards.some((card) => card.title === record.cardTitle)
+      || record.outcome !== outcome || record.progressGain !== progressGain) return false;
+    // After leaving the table an adult event may change the active passives.
+    if (atTable && record.worldScore !== getWorldPower(state, world)) return false;
+    total += progressGain;
+  }
+  if (progress !== total) return false;
+  if (!encounter.resolved || left) return progress < chapter.target;
+  const failedAtTable = state.failedResource && (atTable || (state.phase === 'ending'
+    && state.adultEventsResolved.length === encounter.chapterIndex * ADULT_EVENTS_PER_CHAPTER));
+  if (failedAtTable) return resolution === 'exhausted';
+  if (progress >= chapter.target) return resolution === 'cleared';
+  return round === chapter.rounds &&
+    resolution === (progress >= Math.ceil(chapter.target * 0.6) ? 'compromised' : 'exhausted');
+}
+
+// Validate the relationships that screens and transitions rely on after the
+// individual fields have been checked. A valid ID can still belong to a different turn.
+function hasConsistentStory(state: GameState): boolean {
+  const { phase, origin, encounter, growthIndex, growthResult, adultSchedule, adultEventsResolved } = state;
+  const failed = RESOURCE_KEYS.find((key) => state.resources[key] === 0) ?? null;
+  if (state.failedResource !== failed || (failed && !['encounter-result', 'adult-result', 'ending'].includes(phase))) return false;
+  if ((phase === 'ending') !== Boolean(state.ending)
+    || (phase === 'growth-result') !== Boolean(growthResult)
+    || (phase === 'adult-result') !== Boolean(state.adultEventResult)
+    || (phase === 'adult-result' || phase === 'adult-event') !== Boolean(state.activeAdultEventId)) return false;
+  if (phase === 'title' || phase === 'origin') {
+    return !state.cards.length && !growthIndex && !state.startingIdentity && !state.archetypeId;
+  }
+  if (phase === 'growth' || phase === 'growth-result') {
+    const node = resolveGrowthNode(state);
+    if (!node || node.age !== state.age || state.archetypeId || state.startingIdentity
+      || state.cards.length !== 1 + growthIndex + Number(!!growthResult)) return false;
+    return !growthResult || (growthResult.nodeIndex === growthIndex && growthResult.age === node.age
+      && growthResult.artId === node.artId && growthResult.card.id === state.cards.at(-1)?.id);
+  }
+  if (!origin || growthIndex !== GROWTH_NODE_COUNT || state.cards.length !== GROWTH_NODE_COUNT + 2
+    || state.archetypeId !== `${origin.tier}__${state.startingIdentity}`) return false;
+  if (phase === 'identity') return state.age === 18 && !adultSchedule.length && !state.chapterOutcomes.length;
+  if (!encounter || adultSchedule.length !== CHAPTER_COUNT * ADULT_EVENTS_PER_CHAPTER) return false;
+  for (let i = 0; i < CHAPTER_COUNT; i++) {
+    const slots = adultSchedule.slice(i * ADULT_EVENTS_PER_CHAPTER, (i + 1) * ADULT_EVENTS_PER_CHAPTER);
+    const echo = getScheduledEchoEvent(state, i);
+    if (!slots.every((slot, j) => slot.afterChapter === i && (!j || slot.age >= slots[j - 1]!.age))
+      || !slots.some((slot) => slot.eventId === echo?.id)
+      || slots.filter((slot) => ALL_ADULT_EVENTS.find((event) => event.id === slot.eventId)?.isEcho).length !== 1) return false;
+  }
+  if (!adultEventsResolved.every((id, i) => id === adultSchedule[i]?.eventId)) return false;
+  const completed = adultEventsResolved.length;
+  const beforeChapter = encounter.chapterIndex * ADULT_EVENTS_PER_CHAPTER;
+  if (encounter.resolved && state.chapterOutcomes.at(-1) !== encounter.resolution) return false;
+  if (phase === 'ending') {
+    return failed ? completed >= beforeChapter && completed <= beforeChapter + ADULT_EVENTS_PER_CHAPTER
+      : completed === adultSchedule.length && state.chapterOutcomes.length === CHAPTER_COUNT;
+  }
+  if (state.activeAdultEventId) {
+    const current = adultSchedule[completed];
+    return current?.eventId === state.activeAdultEventId && current.afterChapter === encounter.chapterIndex
+      && current.age === state.age && (!state.adultEventResult || (state.adultEventResult.eventId === current.eventId
+        && state.adultEventResult.failedResource === failed));
+  }
+  return completed === beforeChapter;
 }
 
 export function isValidGameState(value: unknown, expectedMode: GameMode): value is GameState {
@@ -217,7 +303,8 @@ export function isValidGameState(value: unknown, expectedMode: GameMode): value 
   if (!Array.isArray(value.journal) || !value.journal.every(isValidJournalEntry)) return false;
   if (!isRecord(value.cardUsage) || !Object.entries(value.cardUsage).every(([id, count]) => cardIds.has(id) && isInteger(count))) return false;
   if (!isValidGrowthResult(value.growthResult, cardIds) || !isValidAdultResult(value.adultEventResult)) return false;
-  if (value.ending !== null && (!isRecord(value.ending) || !hasStrings(value.ending, ['title', 'kicker', 'text', 'postscript']))) return false;
+  if (value.ending !== null && (!isRecord(value.ending) || !hasStrings(value.ending, ['title', 'kicker', 'text', 'postscript'])
+    || (value.ending.failedResource ?? null) !== value.failedResource)) return false;
 
   if (!Array.isArray(value.adultSchedule) || !value.adultSchedule.every(isValidScheduleSlot)
     || !isUniqueStringArray(value.adultEventsResolved)) return false;
@@ -238,9 +325,9 @@ export function isValidGameState(value: unknown, expectedMode: GameMode): value 
     if (!encounter || encounter.resolved !== (phase !== 'encounter')
       || value.chapterOutcomes.length !== encounter.chapterIndex + (encounter.resolved ? 1 : 0)) return false;
     if (expectedMode === 'story' && value.adultSchedule.length !== CHAPTER_COUNT * ADULT_EVENTS_PER_CHAPTER) return false;
+    if (!hasConsistentRounds(value as unknown as GameState)) return false;
   } else if (encounter !== null) return false;
-  if (phase === 'growth-result' && value.growthResult === null) return false;
-  if (phase === 'adult-result' && value.adultEventResult === null) return false;
-  if (phase === 'ending' && value.ending === null) return false;
-  return true;
+  return expectedMode === 'prototype'
+    ? value.archetypeId === `moderate__${value.startingIdentity}`
+    : hasConsistentStory(value as unknown as GameState);
 }

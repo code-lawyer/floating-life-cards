@@ -3,6 +3,7 @@ import { expect, test } from './fixtures';
 test('v3.0 切换三种出身时页面布局无横向或纵向跳动，且完整串联回响直至结局', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
+  await page.clock.setFixedTime(new Date(410 * 2 ** 32 + 4));
   await page.getByRole('button', { name: '登记出生' }).click();
   await expect(page.getByRole('heading', { name: /人生起点/ })).toBeVisible();
 
@@ -10,6 +11,7 @@ test('v3.0 切换三种出身时页面布局无横向或纵向跳动，且完整
   const snapshots: Array<{ x: number; y: number; clientW: number }> = [];
   for (const label of ['富贵之家', '小康家庭', '贫困人家']) {
     await page.locator('.origin-tier-cards').getByRole('button', { name: new RegExp(label) }).click();
+    await expect(page.getByRole('heading', { name: /人生起点/ })).toContainText(label);
     const box = await page.locator('.action-row .primary-button').boundingBox();
     const clientW = await page.evaluate(() => document.documentElement.clientWidth);
     snapshots.push({ x: Math.round(box!.x), y: Math.round(box!.y), clientW });
@@ -28,6 +30,7 @@ test('v3.0 切换三种出身时页面布局无横向或纵向跳动，且完整
     await page.locator('.action-row .primary-button').click();
   }
   await page.getByRole('button', { name: '进入成年牌局' }).click();
+  await expect(page.locator('.hand-grid button.life-card')).toHaveCount(3);
 
   // 一路稳健打到结局
   for (let step = 0; step < 90; step += 1) {
@@ -41,17 +44,22 @@ test('v3.0 切换三种出身时页面布局无横向或纵向跳动，且完整
         const text = await page.locator('.hand-option').nth(idx).innerText();
         if (text.includes('胜出') && !text.includes('归零')) { pick = idx; break; }
       }
+      const round = await page.locator('.progress-block small').innerText();
       await handCards.nth(pick).click();
+      await expect(page.locator('.progress-block small').filter({ hasText: round })).toHaveCount(0);
       continue;
     }
     const choices = page.locator('.choice-list button.choice:not([disabled])');
     if (await choices.count() > 0) {
       await choices.first().click();
+      await expect(choices).toHaveCount(0);
       continue;
     }
     const primary = page.locator('.action-row .primary-button');
     if (await primary.isVisible()) {
+      const previousScreen = await page.locator('main').getAttribute('class');
       await primary.click();
+      await expect(page.locator('main')).not.toHaveClass(previousScreen!);
     }
   }
 

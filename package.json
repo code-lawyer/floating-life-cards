@@ -2,7 +2,8 @@
   "name": "floating-life-cards",
   "productName": "浮生牌局",
   "private": true,
-  "version": "3.0.0",
+  "version": "3.0.1",
+  "buildNumber": 2,
   "type": "module",
   "main": "desktop/main.cjs",
   "engines": {
@@ -17,30 +18,36 @@
     "lint": "oxlint",
     "judge": "node scripts/judge-server.mjs",
     "build": "tsc -b && vite build",
+    "build:offline": "npm run build && node scripts/make-offline.cjs && node scripts/smoke-offline.mjs out/offline/浮生牌局.html",
+    "release:preview": "node scripts/make-preview.cjs",
     "desktop:run": "npm run build && electron .",
     "desktop:package": "npm run build && node scripts/package-windows.cjs",
-    "desktop:make": "npm run desktop:package && node scripts/make-windows-installer.cjs",
+    "desktop:make": "node scripts/make-windows-installer.cjs --check && npm run desktop:package && node scripts/make-windows-installer.cjs",
+    "desktop:internal": "npm run build && node scripts/package-windows.cjs --internal && node scripts/make-windows-installer.cjs --internal",
     "mobile:sync": "node scripts/sync-native-version.cjs && npm run build && cap sync",
     "preplaytest": "npm run build",
     "playtest": "vite preview --host 0.0.0.0 --port 4173 --strictPort",
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:production": "playwright test",
     "test:watch": "vitest",
-    "verify": "npm run lint && npm test && npm run build && npm run test:e2e",
+    "verify:dependencies": "npm ls --all && npm audit --audit-level=high --registry=https://registry.npmjs.org",
+    "verify": "npm run verify:dependencies && npm run lint && npm run validate:content && npm test && npm run build && npm run test:production",
     "test:desktop": "playwright test --config=playwright.desktop.config.ts",
     "verify:release": "npm run verify && npm run desktop:make && npm run test:desktop && npm run mobile:sync"
   },
   "dependencies": {
-    "@capacitor/android": "^8.6.0",
-    "@capacitor/core": "^8.6.0",
-    "@capacitor/ios": "^8.6.0",
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/core": "^8.7.1",
+    "@capacitor/ios": "^8.7.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
   },
   "devDependencies": {
-    "@capacitor/cli": "^8.6.0",
-    "@electron/packager": "^20.3.0",
+    "@capacitor/cli": "^8.7.1",
+    "@electron/asar": "^4.3.4",
+    "@electron/packager": "^20.3.1",
     "@playwright/test": "^1.62.1",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.2",
@@ -48,7 +55,7 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^6.0.5",
-    "electron": "^43.8.7",
+    "electron": "^45.7.0",
     "electron-winstaller": "^5.4.4",
     "jsdom": "^30.0.1",
     "oxlint": "^1.80.0",
@@ -58,9 +65,9 @@
     "vitest": "^4.1.12"
   },
   "overrides": {
-    "@electron/asar@^4.0.1": {
-      "glob": "14.0.3",
-      "minimatch": "11.0.4"
+    "@electron/asar": "$@electron/asar",
+    "temp": {
+      "rimraf": "^6.1.5"
     }
   }
 }

@@ -148,7 +148,7 @@ export const WORLD_CLIMATES: WorldClimate[] = [
 
 export const MARKS: Record<string, AdultMark> = {
   savings: { id: 'savings', title: '留有余粮', description: '每场第 1 轮，牌力 +1。', tone: 'good', effect: { kind: 'first-round', amount: 1 } },
-  debt: { id: 'debt', title: '人情债', description: '世界牌力 +1；可在后续事件还清卸下。', tone: 'bad', effect: { kind: 'world', amount: 1 } },
+  debt: { id: 'debt', title: '人情债', description: '世界牌力 +1。只有遇到还债事件才有机会卸下，这一生未必会遇到。', tone: 'bad', effect: { kind: 'world', amount: 1 } },
   bodyWarning: { id: 'body-warning', title: '身体警告', description: '章节休整少恢复 1 点精力；可通过休整卸下。', tone: 'bad', effect: { kind: 'recovery', resource: 'energy', amount: -1 } },
   burnout: { id: 'burnout', title: '透支惯性', description: '世界牌力 +1；可通过重建边界卸下。', tone: 'bad', effect: { kind: 'world', amount: 1 } },
   nightSchool: { id: 'night-school', title: '夜校积累', description: '「洞察」牌牌力 +1。', tone: 'good', effect: { kind: 'approach', approach: '洞察', amount: 1 } },
@@ -178,6 +178,7 @@ export const CHAPTERS_BY_IDENTITY: Record<StartingIdentityId, Chapter[]> = {
       ],
       clearedText: '你把模糊需求拆成可验收清单，稳稳拿到转正签字。',
       compromisedText: '你保住了转正，却默默吞下不合理的加班与薪资折价。',
+      exhaustedText: '试用期的最后一天下班时，那份需求还在改。主管只说再等等，转正栏里依旧空着。',
       reframedText: '你没有继续在无限加码里消耗自己，主动约谈换岗离场。',
     },
     {
@@ -192,6 +193,7 @@ export const CHAPTERS_BY_IDENTITY: Record<StartingIdentityId, Chapter[]> = {
       ],
       clearedText: '天亮前你谈下写清涨幅上限的补充协议，第一次听见门锁真正属于自己。',
       compromisedText: '你多付一笔押金换来过渡期，城市没更温柔，但没把你赶下桌。',
+      exhaustedText: '房东收起合同，涨幅那一栏还是原来的数。你在末班车上又翻起了租房信息。',
       reframedText: '你退掉高价单间搬去远郊，体面少了些，账面却重新喘过气。',
     },
     {
@@ -206,6 +208,7 @@ export const CHAPTERS_BY_IDENTITY: Record<StartingIdentityId, Chapter[]> = {
       ],
       clearedText: '你凭交付记录和上线担当拿回署名，给合作定下白纸黑字的分工。',
       compromisedText: '项目顺利上线，你分到次要署名，从此养成关键节点必留痕的习惯。',
+      exhaustedText: '上线名单贴出来，你在那一列小字里找了两遍，还是没找到自己的名字。',
       reframedText: '你交接完模块申请调离内耗小组，丢掉一次筹码，夺回了自己的时间。',
     },
     {
@@ -221,6 +224,7 @@ export const CHAPTERS_BY_IDENTITY: Record<StartingIdentityId, Chapter[]> = {
       ],
       clearedText: '调整落地时，你凭跨界实操站上新业务关键位。',
       compromisedText: '你保住工位但薪资冻涨，彻底明白公司不是终生安全屋。',
+      exhaustedText: '会议散了，新岗位的名单还摊在桌上。上面没有你的名字，工位上的纸箱也还没拆。',
       reframedText: '你谈妥补偿主动签下离职协议，背上反而轻了一大块。',
     },
     {
@@ -236,6 +240,7 @@ export const CHAPTERS_BY_IDENTITY: Record<StartingIdentityId, Chapter[]> = {
       ],
       clearedText: '你签下的不是别人眼里“最值钱”的答案，而是算清代价后愿亲手负责的生活。',
       compromisedText: '你接下折中过渡方案，允许人生边走边修，不再执着一锤定音。',
+      exhaustedText: '桌上的饭菜凉了。那几个关于以后怎么过的问题，直到收碗时也没能谈拢。',
       reframedText: '你婉拒了按别人计分法进行的竞逐，把重心转回真正想守住的日子。',
     },
   ],
@@ -253,6 +258,7 @@ export const CHAPTERS_BY_IDENTITY: Record<StartingIdentityId, Chapter[]> = {
       ],
       clearedText: '你查清虚接故障，把夜班津贴写进书面排班表，赢得了老师傅的点头。',
       compromisedText: '你靠手艺留下，津贴只争到一半，懂得了技术之外还得学会谈条件。',
+      exhaustedText: '交班铃响过，排班表上还是没有那笔津贴。你把自己的工时又核了一遍。',
       reframedText: '你拒签漏洞排班表，拿着实操记录去了更守规矩的维修站。',
     },
     {
@@ -267,6 +273,7 @@ export const CHAPTERS_BY_IDENTITY: Record<StartingIdentityId, Chapter[]> = {
       ],
       clearedText: '你重算电表、修好水管、排清作息表，工装挂上门后终于觉得扎下根。',
       compromisedText: '你住进更远的隔断间，每天多骑二十分钟车，但没欠一分外债。',
+      exhaustedText: '宿舍钥匙交了，新住处还没定。装工具的箱子只能先搁在朋友门口。',
       reframedText: '你转而租下城郊带小车棚的农房，远了些，却多出一张能摆工具的桌子。',
     },
     {
@@ -281,6 +288,7 @@ export const CHAPTERS_BY_IDENTITY: Record<StartingIdentityId, Chapter[]> = {
       ],
       clearedText: '你通宵换掉次品准时验收，钱赚得少了，甲方却把你存进了常用联系人。',
       compromisedText: '你争取到三天延期换件勉强过关，学会再熟的人也要当面核清材料与账。',
+      exhaustedText: '验收单留在桌角，那几件返工的活拖过了交付日。答应好的尾款暂时没能到账。',
       reframedText: '你如实说明问题退回定金终止合作，赔了工时，守住了干净口碑。',
     },
     {
@@ -296,6 +304,7 @@ export const CHAPTERS_BY_IDENTITY: Record<StartingIdentityId, Chapter[]> = {
       ],
       clearedText: '你啃下新系统排查，手感加上新知识，成了改造班组的主力。',
       compromisedText: '你转进售后巡检队，收入稳住了，只是常背着工具箱四处奔波。',
+      exhaustedText: '新产线亮起绿灯，你的名字还留在旧班组。上回练到一半的那道工序，第二天得接着练。',
       reframedText: '你拿安置费离开大厂去接小厂散单，离开流水线，手艺反而活了。',
     },
     {
@@ -311,6 +320,7 @@ export const CHAPTERS_BY_IDENTITY: Record<StartingIdentityId, Chapter[]> = {
       ],
       clearedText: '你盘清积蓄、体力与口碑，落定了往后十年稳当体面的去处。',
       compromisedText: '你留住稳定底薪，周末兼顾带徒接小单，步子慢却每步踏实。',
+      exhaustedText: '店门落锁，账本上仍有两列算不拢的数。收徒的事和新铺面的事都还没有着落。',
       reframedText: '你先给自己放半个月假修养腰背，终于明白人不能永远满负荷运转。',
     },
   ],
@@ -328,6 +338,7 @@ export const CHAPTERS_BY_IDENTITY: Record<StartingIdentityId, Chapter[]> = {
       ],
       clearedText: '你摸清出餐节奏与近路，保住好评也没闯过一次红灯，挣下第一笔稳钱。',
       compromisedText: '吃过一次超时扣款与白眼，留下的钱不多，却换来一张城市活地图。',
+      exhaustedText: '月底的对账单跳了出来。离奖励线还差几单，充电棚外的雨已经停了。',
       reframedText: '暴雨最急时你关掉强派单，宁可少赚一天钱也不拿命赌倒计时。',
     },
     {
@@ -342,6 +353,7 @@ export const CHAPTERS_BY_IDENTITY: Record<StartingIdentityId, Chapter[]> = {
       ],
       clearedText: '你算清半径、修整电车，与靠谱同行合租下带院一楼，有了安稳充电角。',
       compromisedText: '咬牙多付房租留在商圈边缘，钱包瘦一圈，换回每天的睡眠。',
+      exhaustedText: '又一间房没谈下来。车筐里那张记满门牌号的纸被雨水泡得发皱。',
       reframedText: '你换去订单更稳的副中心片区重新熟悉街巷，没固定工位就能随时换阵地。',
     },
     {
@@ -356,6 +368,7 @@ export const CHAPTERS_BY_IDENTITY: Record<StartingIdentityId, Chapter[]> = {
       ],
       clearedText: '你顶住早配稳住客户，当面立下公开结算与分期字据，小车队真正成形。',
       compromisedText: '自掏周转垫付同行工钱体面散伙，钱亏了些，口碑留了下来。',
+      exhaustedText: '几个搭伙的人把单子一张张摊开，算到摊主收桌，也没对出一个大家都点头的数。',
       reframedText: '你结清自己经手的单子退回单干，宁可规模小也不替糊涂账担惊受怕。',
     },
     {
@@ -371,6 +384,7 @@ export const CHAPTERS_BY_IDENTITY: Record<StartingIdentityId, Chapter[]> = {
       ],
       clearedText: '你凭老客口碑与新服务跳出低价拼单，建起稳定的私域固定客源。',
       compromisedText: '精挑高峰跑单、余下时间打零工补缺口，保住了身体与基本盈余。',
+      exhaustedText: '那份盼着能续上的订单到底没来。天冷下来，账上的空缺留到了下个月。',
       reframedText: '停跑一周把老客整理成册，转做线下小生意，不再跟算法比谁更耐熬。',
     },
     {
@@ -386,6 +400,7 @@ export const CHAPTERS_BY_IDENTITY: Record<StartingIdentityId, Chapter[]> = {
       ],
       clearedText: '你把多年门道与保障算进同一本账，签下体面又留有呼吸空间的新生活。',
       compromisedText: '接下半固定管理合作，交出部分自由换来保障，睡得反而更沉。',
+      exhaustedText: '夜风吹得账单翻了个面。算上保险和房租，想给自己空出的那几天暂时还挪不出来。',
       reframedText: '盘下社区一角的小驿站，不大富大贵，但每天都能准时关灯回家吃饭。',
     },
   ],

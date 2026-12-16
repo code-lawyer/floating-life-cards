@@ -47,8 +47,7 @@ def main() -> None:
     adaptive_foreground_sizes = {"mdpi": 108, "hdpi": 162, "xhdpi": 216, "xxhdpi": 324, "xxxhdpi": 432}
     android_root = ROOT / "android" / "app" / "src" / "main" / "res"
     for density, size in android_sizes.items():
-        for filename in ("ic_launcher.png", "ic_launcher_round.png"):
-            save_png(android_root / f"mipmap-{density}" / filename, size)
+        save_png(android_root / f"mipmap-{density}" / "ic_launcher.png", size)
         save_png(
             android_root / f"mipmap-{density}" / "ic_launcher_foreground.png",
             adaptive_foreground_sizes[density],
@@ -60,8 +59,7 @@ def main() -> None:
         opaque=True,
     )
 
-    for splash in android_root.glob("drawable*/splash.png"):
-        save_splash(splash)
+    # Android centers the foreground resource on a solid system splash screen.
     ios_splash = ROOT / "ios" / "App" / "App" / "Assets.xcassets" / "Splash.imageset"
     for splash in ios_splash.glob("*.png"):
         save_splash(splash)

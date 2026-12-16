@@ -5,9 +5,9 @@ const host = process.env.JUDGE_HOST || '127.0.0.1';
 const baseUrl = (process.env.LLM_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
 const model = process.env.LLM_MODEL || '';
 const apiKey = process.env.LLM_API_KEY || '';
-// 开发服、试玩预览、桌面 file://（Origin 为 null）、Android https://localhost、iOS capacitor://localhost。
-// null 只在回环地址上默认放行；公开监听时必须显式配置来源，避免不透明来源使用模型密钥。
+// 桌面标识只用于区分回环请求，不是可用于公网鉴权的密钥。
 const loopbackHosts = new Set(['127.0.0.1', 'localhost', '::1']);
+const desktopOrigin = 'app://floating-life-cards';
 const defaultOrigins = [
   'http://localhost:5173',
   'http://127.0.0.1:5173',
@@ -16,10 +16,10 @@ const defaultOrigins = [
   'https://localhost',
   'capacitor://localhost',
 ];
-if (loopbackHosts.has(host)) defaultOrigins.push('null');
+if (loopbackHosts.has(host)) defaultOrigins.push(desktopOrigin);
 const allowedOrigins = new Set(
   (process.env.JUDGE_ALLOWED_ORIGINS || defaultOrigins.join(','))
-    .split(',').map((value) => value.trim()).filter(Boolean),
+    .split(',').map((value) => value.trim()).filter((value) => value && value !== 'null'),
 );
 const requests = new Map();
 
@@ -93,6 +93,12 @@ function extractText(payload) {
 
 const server = http.createServer(async (request, response) => {
   const origin = request.headers.origin || '';
+  if (origin === desktopOrigin && (!loopbackHosts.has(host) ||
+    !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress) ||
+    !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(request.headers.host || ''))) {
+    send(response, 403, { error: 'Desktop requests require loopback.' });
+    return;
+  }
   if (request.method === 'OPTIONS') {
     response.writeHead(204, corsHeaders(origin));
     response.end();
@@ -121,6 +127,7 @@ const server = http.createServer(async (request, response) => {
     try {
       const upstream = await fetch(`${baseUrl}/chat/completions`, {
         method: 'POST',
+        redirect: 'error',
         headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           model,
@@ -166,7 +173,7 @@ const server = http.createServer(async (request, response) => {
 });
 
 server.listen(port, host, () => {
-  console.log(`Floating Life judge listening at http://${host}:${port}/judge`);
+  console.log(`Floating Life judge listening at http://${host}:${server.address().port}/judge`);
   if (!apiKey || !model) console.log('Set LLM_API_KEY and LLM_MODEL, then restart this command.');
   console.log(`Allowed browser origins: ${[...allowedOrigins].join(', ')}`);
 });

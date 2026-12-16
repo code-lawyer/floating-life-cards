@@ -1,7 +1,7 @@
 import { LifeMarkTag } from '../components/LifeMarkTag';
 import { SceneArt } from '../components/SceneArt';
 import { getAdultEvent } from '../game/game';
-import { RESOURCE_META, resourceDeltaLabel, resourceDeltaTone } from '../game/presentation';
+import { RESOURCE_META, resultDeltaLabel, resourceDeltaTone } from '../game/presentation';
 import { getAdultEventSceneVisual } from '../game/visuals';
 import type { Dispatch } from 'react';
 import type { GameAction, GameState, ResourceKey } from '../game/types';
@@ -10,7 +10,7 @@ export function AdultResultScreen({ state, dispatch }: { state: GameState; dispa
   const event = getAdultEvent(state)!;
   const result = state.adultEventResult!;
   const visual = getAdultEventSceneVisual(event.artId, event.age, event.title);
-  const deltaEntries = (Object.entries(result.changes) as Array<[ResourceKey, number]>).filter(([, val]) => val !== 0);
+  const deltaEntries = Object.entries(result.changes) as Array<[ResourceKey, number]>;
 
   return (
     <main className="stage-screen result-screen">
@@ -24,7 +24,7 @@ export function AdultResultScreen({ state, dispatch }: { state: GameState; dispa
           <div className="delta-row">
             {deltaEntries.map(([key, value]) => (
               <span key={key} className={`delta-pill delta--${resourceDeltaTone(key, value)}`}>
-                {resourceDeltaLabel(key, value)}
+                {resultDeltaLabel(key, value, state.resources[key], !!result.changesApplied, 0)}
               </span>
             ))}
             {result.removedMarkTitle && (

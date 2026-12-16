@@ -18,7 +18,7 @@ export interface PlaytestBatchValidation {
 }
 
 const OBJECTIVE_RECORD_TITLE = '# 《浮生牌局》成年困局试玩客观记录';
-const REQUIRED_RECORD_IDS = ['P1-01', 'P1-02', 'P1-03'];
+export const REQUIRED_RECORD_IDS = ['P1-01', 'P1-02', 'P1-03'];
 const REQUIRED_IDENTITIES = ['名校毕业生', '职校技术员', '灵活就业者'];
 
 function readField(markdown: string, label: string): string {

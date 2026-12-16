@@ -18,3 +18,12 @@ desktop-release/
 desktop-stage/
 windows-installer/
 out/
+*.keystore
+*.jks
+*.pfx
+*.p12
+*.mobileprovision
+*.p8
+.env
+.env.local
+key.properties

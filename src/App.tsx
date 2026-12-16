@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { desktop } from './desktop';
 import { AppHeader } from './components/AppHeader';
 import { DialogShell } from './components/DialogShell';
 import { GameWiki } from './components/GameWiki';
-import { createGame, reduceGame } from './game/game';
-import { clearSave, loadGame, saveGame } from './game/persistence';
+import { HelpPanel } from './components/HelpPanel';
+import { DownloadSave, SaveNotice, StoryBoundary } from './components/SaveNotice';
+import { useGameSession } from './useGameSession';
 import { AdultEventScreen } from './screens/AdultEventScreen';
 import { AdultResultScreen } from './screens/AdultResultScreen';
 import { EncounterResultScreen } from './screens/EncounterResultScreen';
@@ -14,7 +16,6 @@ import { GrowthScreen } from './screens/GrowthScreen';
 import { IdentityScreen } from './screens/IdentityScreen';
 import { OriginScreen } from './screens/OriginScreen';
 import { TitleScreen } from './screens/TitleScreen';
-import type { GameAction, GameState, StartingIdentityId } from './game/types';
 
 function shouldShowPlaytestEntry(): boolean {
   const params = new URLSearchParams(window.location.search);
@@ -22,128 +23,94 @@ function shouldShowPlaytestEntry(): boolean {
 }
 
 export function App() {
-  const [hasSavedStory, setHasSavedStory] = useState<boolean>(() => {
-    const story = loadGame('story');
-    return Boolean(story && story.phase !== 'title');
-  });
-  const [state, setState] = useState<GameState>(() => createGame());
+  const session = useGameSession();
+  const { state, slot, dispatch, startPrototype, exitPrototype } = session;
   const [wikiOpen, setWikiOpen] = useState(false);
-  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
-  const [endpoint, setEndpoint] = useState(() => {
-    try {
-      return localStorage.getItem('floating-life-cards.judge-endpoint') ?? '';
-    } catch {
-      return '';
-    }
-  });
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [resetAction, setResetAction] = useState<'replace' | 'clear' | null>(null);
+  // 老版本把尚未确认的输入也写入存储，因此绝不从旧设置自动授权。
+  const [endpoint, setEndpoint] = useState('');
+  const [interrupted, setInterrupted] = useState(false);
+  useEffect(() => {
+    void desktop?.interrupted().then(setInterrupted).catch(() => {});
+  }, []);
   const showPlaytestEntry = shouldShowPlaytestEntry();
 
-  const dispatch = useCallback((action: GameAction) => {
-    setState((prev) => {
-      const next = reduceGame(prev, action);
-      if (next.phase !== 'title') {
-        saveGame(next);
-        if (next.mode === 'story') setHasSavedStory(true);
-      }
-      if (next.phase !== prev.phase || next.growthIndex !== prev.growthIndex || next.activeAdultEventId !== prev.activeAdultEventId) {
-        window.scrollTo({ top: 0, behavior: 'instant' });
-      }
-      return next;
-    });
-  }, []);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('floating-life-cards.judge-endpoint', endpoint);
-    } catch {
-      // 忽略存储限制
-    }
-  }, [endpoint]);
-
-  function startNewLife() {
-    clearSave('story');
-    const next = reduceGame(createGame(), { type: 'BEGIN' });
-    saveGame(next);
-    setHasSavedStory(true);
-    setState(next);
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  }
-
-  function continueSavedLife() {
-    const loaded = loadGame('story');
-    if (loaded && loaded.phase !== 'title') {
-      setState(loaded);
-      window.scrollTo({ top: 0, behavior: 'instant' });
-    } else {
-      startNewLife();
-    }
+  function requestNewLife() {
+    if (slot.raw !== null || slot.backup || state.phase !== 'title') setResetAction('replace');
+    else session.startNewLife();
   }
 
   function confirmReset() {
-    setResetConfirmOpen(false);
-    clearSave(state.mode);
-    if (state.mode === 'story') setHasSavedStory(false);
-    setState(createGame());
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  }
-
-  function startPrototype(identityId: StartingIdentityId) {
-    setState(reduceGame(createGame(), { type: 'START_PROTOTYPE', identityId }));
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  }
-
-  function exitPrototype() {
-    clearSave('prototype');
-    setState(createGame());
+    setInterrupted(false);
+    setResetAction(null);
+    if (resetAction === 'replace') session.startNewLife();
+    else session.reset();
   }
 
   return (
     <div className="app">
       <a className="skip-link" href="#game-content">跳到游戏内容</a>
 
-      {state.phase !== 'title' && (
-        <AppHeader
-          state={state}
-          onReset={() => setResetConfirmOpen(true)}
-          onWiki={() => setWikiOpen(true)}
-          endpoint={endpoint}
-          setEndpoint={setEndpoint}
-        />
+      <SaveNotice session={session} />
+      {interrupted && state.phase === 'title' && (
+        <div className="save-notice" role="status">
+          <p>上次游戏意外中断。{slot.game ? '可以继续最近保存的进度。' : '可在“帮助与反馈”中导入备份。'}</p>
+          <button type="button" className="text-button" onClick={() => setInterrupted(false)}>知道了</button>
+        </div>
       )}
-
-      <div id="game-content">
-        {state.phase === 'title' && (
-          <TitleScreen
-            hasSave={hasSavedStory}
-            showPlaytestEntry={showPlaytestEntry}
-            onStart={startNewLife}
-            onContinue={continueSavedLife}
+      <StoryBoundary session={session} key={session.sessionId}>
+        {state.phase !== 'title' && !session.conflict && (
+          <AppHeader
+            state={state}
+            onReset={() => setResetAction('clear')}
             onWiki={() => setWikiOpen(true)}
-            onStartPrototype={startPrototype}
+            onHelp={() => setHelpOpen(true)}
+            endpoint={endpoint}
+            setEndpoint={setEndpoint}
           />
         )}
-        {state.phase === 'origin' && <OriginScreen state={state} dispatch={dispatch} />}
-        {state.phase === 'growth' && <GrowthScreen state={state} dispatch={dispatch} />}
-        {state.phase === 'growth-result' && <GrowthResultScreen state={state} dispatch={dispatch} />}
-        {state.phase === 'identity' && <IdentityScreen state={state} dispatch={dispatch} />}
-        {state.phase === 'encounter' && <EncounterScreen state={state} dispatch={dispatch} endpoint={endpoint} />}
-        {state.phase === 'encounter-result' && (
-          <EncounterResultScreen state={state} dispatch={dispatch} onExitPrototype={exitPrototype} />
-        )}
-        {state.phase === 'adult-event' && <AdultEventScreen state={state} dispatch={dispatch} />}
-        {state.phase === 'adult-result' && <AdultResultScreen state={state} dispatch={dispatch} />}
-        {state.phase === 'ending' && <EndingScreen state={state} onRestart={startNewLife} />}
-      </div>
+
+        <div id="game-content" inert={session.conflict}>
+          {state.phase === 'title' && (
+            <TitleScreen
+              hasSave={!!slot.game}
+              hasLegacy={slot.legacy !== null && !slot.game}
+              showPlaytestEntry={showPlaytestEntry}
+              onStart={requestNewLife}
+              onContinue={session.resume}
+              onWiki={() => setWikiOpen(true)}
+              onHelp={() => setHelpOpen(true)}
+              onStartPrototype={startPrototype}
+            />
+          )}
+          {state.phase === 'origin' && <OriginScreen state={state} dispatch={dispatch} />}
+          {state.phase === 'growth' && <GrowthScreen state={state} dispatch={dispatch} />}
+          {state.phase === 'growth-result' && <GrowthResultScreen state={state} dispatch={dispatch} />}
+          {state.phase === 'identity' && <IdentityScreen state={state} dispatch={dispatch} />}
+          {state.phase === 'encounter' && <EncounterScreen key={endpoint} state={state} dispatch={dispatch} endpoint={endpoint} />}
+          {state.phase === 'encounter-result' && (
+            <EncounterResultScreen state={state} dispatch={dispatch} onExitPrototype={exitPrototype} />
+          )}
+          {state.phase === 'adult-event' && <AdultEventScreen state={state} dispatch={dispatch} />}
+          {state.phase === 'adult-result' && <AdultResultScreen state={state} dispatch={dispatch} />}
+          {state.phase === 'ending' && <EndingScreen state={state} onRestart={requestNewLife} />}
+        </div>
+      </StoryBoundary>
 
       {wikiOpen && <GameWiki onClose={() => setWikiOpen(false)} />}
+      {helpOpen && <HelpPanel session={session} onClose={() => setHelpOpen(false)} />}
 
-      {resetConfirmOpen && (
-        <DialogShell className="confirm-dialog" labelledBy="reset-confirm-title" onClose={() => setResetConfirmOpen(false)}>
+      {resetAction && (
+        <DialogShell className="confirm-dialog" labelledBy="reset-confirm-title" onClose={() => setResetAction(null)}>
           <p className="eyebrow">确认操作</p>
           <h2 id="reset-confirm-title">重开一段新的人生？</h2>
-          <p>当前进度会被清空，回到标题重新登记出身。</p>
+          <p>{resetAction === 'replace'
+            ? '重新登记出生会替换当前进度。请先保存想留住的记录。'
+            : '当前进度与本局备份会被清空，回到标题重新登记出身。'}</p>
+          {session.exportRaw && state.mode === 'story' && <DownloadSave raw={session.exportRaw} label="下载当前存档" />}
           <div className="confirm-dialog__actions">
-            <button type="button" className="text-button" data-autofocus onClick={() => setResetConfirmOpen(false)}>继续当前人生</button>
+            <button type="button" className="text-button" data-autofocus onClick={() => setResetAction(null)}>继续当前人生</button>
             <button type="button" className="primary-button" onClick={confirmReset}>确认重开</button>
           </div>
         </DialogShell>

@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
 
-test('正式故事可以从出生一路走到结局，且刷新页面后可从标题继续同一场牌局', async ({ page }) => {
+test('正式故事从出生到成年首章，刷新后可从标题继续同一场牌局', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: '登记出生' }).click();
   await page.locator('.origin-tier-cards').getByRole('button', { name: /小康家庭/ }).click();
@@ -15,6 +15,7 @@ test('正式故事可以从出生一路走到结局，且刷新页面后可从�
 
   // 打出第 1 轮后刷新页面，通过「继续这一段人生」无缝恢复
   await page.locator('.hand-grid button.life-card').first().click();
+  await expect(page.locator('.progress-block small')).toContainText('第 2 /');
   const roundLineBefore = await page.locator('.progress-block small').innerText();
 
   await page.reload();

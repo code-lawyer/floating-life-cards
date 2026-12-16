@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { LifeMarkTag } from '../components/LifeMarkTag';
 import { LifeThreads } from '../components/LifeThreads';
 import { SceneArt } from '../components/SceneArt';
@@ -5,6 +6,26 @@ import { getArchetype, getStartingIdentity } from '../game/identities';
 import type { GameState } from '../game/types';
 
 export function EndingScreen({ state, onRestart }: { state: GameState; onRestart: () => void }) {
+  const journal = useRef<HTMLDetailsElement>(null);
+  useLayoutEffect(() => {
+    const details = journal.current;
+    if (!details) return;
+    let original: boolean | undefined;
+    const expand = () => {
+      original ??= details.open;
+      details.open = true;
+    };
+    const restore = () => {
+      if (original !== undefined) details.open = original;
+      original = undefined;
+    };
+    window.addEventListener('beforeprint', expand);
+    window.addEventListener('afterprint', restore);
+    return () => {
+      window.removeEventListener('beforeprint', expand);
+      window.removeEventListener('afterprint', restore);
+    };
+  }, []);
   const ending = state.ending!;
   const identity = getStartingIdentity(state.startingIdentity);
   const archetype = getArchetype(state.archetypeId);
@@ -15,16 +36,20 @@ export function EndingScreen({ state, onRestart }: { state: GameState; onRestart
 
   return (
     <main className="ending-screen">
-      <SceneArt id="ending" className="scene-art--ending" />
       <div className="ending-shell">
-        <p className="eyebrow">
-          人生档案 · 结卷
-          {state.origin ? ` · ${state.origin.tierLabel}` : ''}
-          {archetype ? ` × ${archetype.title}` : ''}
-        </p>
-        <div className="ending-mark" aria-hidden="true">完</div>
-        <h1>{ending.title}</h1>
-        <p className="ending-kicker">{ending.kicker}</p>
+        <div className="ending-intro">
+          <SceneArt id="ending" className="scene-art--ending" />
+          <header className="ending-heading">
+            <p className="eyebrow">
+              <span>人生档案 · 结卷</span>
+              {state.origin && <> · <span>{state.origin.tierLabel}</span></>}
+              {archetype && <> <span>× {archetype.title}</span></>}
+            </p>
+            <div className="ending-mark" aria-hidden="true">完</div>
+            <h1>{ending.title}</h1>
+          </header>
+          <p className="ending-kicker">{ending.kicker}</p>
+        </div>
         <p className="ending-text">{ending.text}</p>
         <blockquote>{ending.postscript}</blockquote>
 
@@ -48,7 +73,7 @@ export function EndingScreen({ state, onRestart }: { state: GameState; onRestart
         )}
 
         {state.journal.length > 0 && (
-          <details className="ending-journal">
+          <details ref={journal} className="ending-journal">
             <summary>展开完整生平摘录（共 {state.journal.length} 条）</summary>
             <ol>
               {state.journal.map((entry) => (

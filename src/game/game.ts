@@ -10,6 +10,7 @@ import {
   BASE_ADULT_EVENTS,
   CHAPTERS_BY_IDENTITY,
   FAMILY_TIERS,
+  MARKS,
   ORIGIN_CONFIGS,
   WORLD_CLIMATES,
   makeOrigin,
@@ -184,14 +185,20 @@ export function getActivePassives(state: GameState): PassiveEntry[] {
   return list;
 }
 
-export function getWorldPower(state: GameState): number | null {
-  if (!state.encounter) return null;
+export function getWorldPower(state: GameState, intent = state.encounter?.currentIntent): number | null {
+  if (!intent) return null;
   const passives = getActivePassives(state);
   const worldDelta = passives.reduce(
     (sum, item) => (item.effect.kind === 'world' ? sum + item.effect.amount : sum),
     0,
   );
-  return Math.max(1, state.encounter.currentIntent.power + worldDelta);
+  return Math.max(1, intent.power + worldDelta);
+}
+
+export function scoreRound(playerScore: number, worldScore: number) {
+  const outcome = playerScore > worldScore ? 'win' : playerScore === worldScore ? 'draw' : 'loss';
+  const progressGain = outcome === 'win' ? 2 + Math.min(2, playerScore - worldScore) : outcome === 'draw' ? 1 : 0;
+  return { outcome, progressGain } as const;
 }
 
 export function getRedrawEnergyCost(state: GameState): number {
@@ -223,6 +230,16 @@ function applyChanges(resources: Resources, changes: Partial<Resources>, min = 0
     if (amount) next = changeResource(next, key, amount, min);
   }
   return next;
+}
+
+/** Keep a zero entry when a cost or gain was clipped, so the UI can explain why. */
+export function effectiveChanges(resources: Resources, changes: Partial<Resources>, min = 0): Partial<Resources> {
+  const actual: Partial<Resources> = {};
+  for (const key of RESOURCE_KEYS) {
+    const delta = changes[key];
+    if (delta) actual[key] = clamp(resources[key] + delta, min) - resources[key];
+  }
+  return actual;
 }
 
 function makeConstraintFallback(event: AdultEvent): AdultEventChoice {
@@ -257,6 +274,13 @@ export function getAdultChoiceBlockReason(state: GameState, choice: AdultEventCh
 
 export function canChooseAdultChoice(state: GameState, choice: AdultEventChoice): boolean {
   return getAdultChoiceBlockReason(state, choice) === null;
+}
+
+export function previewMarks(state: GameState, choice: AdultEventChoice) {
+  const removedMark = state.marks.find((mark) => mark.id === choice.removeMark) ?? null;
+  const remaining = removedMark ? state.marks.filter((mark) => mark.id !== removedMark.id) : state.marks;
+  const gainedMark = choice.mark && !remaining.some((mark) => mark.id === choice.mark?.id) ? choice.mark : null;
+  return { removedMark, gainedMark, marks: gainedMark ? [...remaining, gainedMark] : remaining };
 }
 
 export function getAdultChoices(state: GameState): AdultEventChoice[] {
@@ -427,10 +451,7 @@ export function previewCardPlay(state: GameState, card: LifeCard): CombatPreview
 
   const playerScore = Math.max(0, card.power + relationBonus + passiveBonus);
   const worldScore = getWorldPower(state) ?? intent.power;
-  const outcome = playerScore > worldScore ? 'win' : playerScore === worldScore ? 'draw' : 'loss';
-  const progressGain = outcome === 'win'
-    ? 2 + Math.min(2, playerScore - worldScore)
-    : outcome === 'draw' ? 1 : 0;
+  const { outcome, progressGain } = scoreRound(playerScore, worldScore);
 
   const rawChanges: Record<ResourceKey, number> = { heart: 0, money: 0, bonds: 0, energy: 0 };
   if (card.playCost) {
@@ -458,12 +479,8 @@ export function previewCardPlay(state: GameState, card: LifeCard): CombatPreview
     }
   }
 
-  const netChanges: Partial<Resources> = {};
-  const willFailResources: ResourceKey[] = [];
-  for (const key of RESOURCE_KEYS) {
-    if (rawChanges[key] !== 0) netChanges[key] = rawChanges[key];
-    if (clamp(state.resources[key] + rawChanges[key]) <= 0) willFailResources.push(key);
-  }
+  const netChanges = effectiveChanges(state.resources, rawChanges);
+  const willFailResources = RESOURCE_KEYS.filter((key) => state.resources[key] + (netChanges[key] ?? 0) <= 0);
 
   return {
     playerScore,
@@ -548,18 +565,59 @@ function endingFor(state: GameState): Ending {
     return {
       title: titles[dominant],
       kicker: `${parts.join('，')}。`,
-      text: '人生没有画成笔直的上升线，而像一份被反复批注的手稿：有妥协，有停顿，也有自己亲手写下的答案。',
+      text: compromised
+        ? '那几页改了又改的手稿还在。你记得当时让了哪一步，也记得自己守住了什么。'
+        : '那几页改了又改的手稿还在。你把当年写下的答案读了一遍，有些字至今仍然清楚。',
       postscript,
       failedResource: null,
     };
   }
   return {
-    title: '改写题目的人',
-    kicker: '不是每场由世界定题的牌局，都值得硬扛到底。',
-    text: '按外界计分法，你主动止损换轨过几次。可你也因此早早分清：哪些门槛必须跨，哪些消耗不必接。',
+    title: reframed ? '改写题目的人' : '走过曲折的人',
+    kicker: reframed ? '有些路，走到一半也可以换个方向。' : '你把那些没能如愿的日子，也留在了册子里。',
+    text: reframed
+      ? `这一路，你主动止损 ${reframed} 次。多年后再翻到那几页，你还记得自己为什么在那时停下。`
+      : exhaustedCount
+        ? `有 ${exhaustedCount} 道关口，你走到最后也没能越过。日子却还在往下写，一页接着一页。`
+        : `你带着妥协走过了 ${compromised} 道关口。回头看，那些当时没能两全的事，后来也有了各自的去处。`,
     postscript,
     failedResource: null,
   };
+}
+
+export function chapterNarrative(chapter: Chapter, resolution: EncounterResolution, failed: ResourceKey | null) {
+  if (failed) return `${RESOURCE_META[failed].label}归零，这一程提前停在了「${chapter.title}」。`;
+  switch (resolution) {
+    case 'cleared': return chapter.clearedText;
+    case 'compromised': return chapter.compromisedText;
+    case 'reframed': return chapter.reframedText;
+    case 'exhausted': return chapter.exhaustedText;
+  }
+}
+
+// v3.0.0 stored the reframe copy for unsuccessful chapters. Reconstruct those
+// lines from recorded outcomes, without changing choices, scores or the saved bytes.
+export function restoreStoryNarrative(state: GameState): GameState {
+  const debt = MARKS.debt!;
+  if (state.marks.some((mark) => mark.id === debt.id) || state.adultEventResult?.mark?.id === debt.id) {
+    state = {
+      ...state,
+      marks: state.marks.map((mark) => mark.id === debt.id ? { ...mark, description: debt.description } : mark),
+      adultEventResult: state.adultEventResult?.mark?.id === debt.id
+        ? { ...state.adultEventResult, mark: { ...state.adultEventResult.mark, description: debt.description } }
+        : state.adultEventResult,
+    };
+  }
+  if (!state.chapterOutcomes.length) return state;
+  const chapters = getChaptersForState(state);
+  const journal = state.journal.map((entry) => {
+    const i = chapters.findIndex((chapter) => entry.title === `${chapter.title} · ${RESOLUTION_LABEL.exhausted}`);
+    if (i < 0 || state.chapterOutcomes[i] !== 'exhausted') return entry;
+    const failedHere = i === state.encounter?.chapterIndex && state.adultEventsResolved.length === i * ADULT_EVENTS_PER_CHAPTER
+      && state.phase !== 'adult-result';
+    return { ...entry, body: chapterNarrative(chapters[i]!, 'exhausted', failedHere ? state.failedResource : null) };
+  });
+  return { ...state, journal, ending: state.phase === 'ending' ? endingFor(state) : null };
 }
 
 function finalizeEncounter(
@@ -572,11 +630,7 @@ function finalizeEncounter(
 ): GameState {
   const failedResource = findZeroResource(resources);
   const finalEncounter: EncounterState = { ...encounter, resolved: true, resolution };
-  const body = resolution === 'cleared'
-    ? chapter.clearedText
-    : resolution === 'compromised'
-      ? chapter.compromisedText
-      : chapter.reframedText;
+  const body = chapterNarrative(chapter, resolution, failedResource);
   const tone = resolution === 'cleared' ? 'good' : resolution === 'compromised' ? 'plain' : 'bad';
   return {
     ...state,
@@ -699,7 +753,8 @@ export function reduceGame(state: GameState, action: GameAction): GameState {
           artId: node.artId,
           choice: selected.verb,
           card,
-          changes: selected.changes,
+          changes: effectiveChanges(state.resources, selected.changes, 1),
+          changesApplied: true,
           costText: selected.costText,
           text: selected.costText,
           trackEffect: selected.trackEffect,
@@ -787,7 +842,7 @@ export function reduceGame(state: GameState, action: GameAction): GameState {
       const intent = state.encounter.currentIntent;
       const preview = previewCardPlay(state, card)!;
       const { playerScore, worldScore, progressGain, netChanges } = preview;
-      const outcome = playerScore > worldScore ? 'win' : playerScore === worldScore ? 'draw' : 'loss';
+      const { outcome } = scoreRound(playerScore, worldScore);
 
       const resources = applyChanges(state.resources, netChanges);
       const cardUsage = { ...state.cardUsage, [card.id]: (state.cardUsage[card.id] ?? 0) + 1 };
@@ -886,10 +941,7 @@ export function reduceGame(state: GameState, action: GameAction): GameState {
       const failedResource = findZeroResource(resources);
       const traits = choice.trait ? { ...state.traits, [choice.trait]: state.traits[choice.trait] + 1 } : state.traits;
 
-      const removedMark = choice.removeMark ? state.marks.find((mark) => mark.id === choice.removeMark) ?? null : null;
-      let marks = removedMark ? state.marks.filter((mark) => mark.id !== removedMark.id) : state.marks;
-      const gainedMark = choice.mark && !marks.some((mark) => mark.id === choice.mark!.id) ? choice.mark : null;
-      if (gainedMark) marks = [...marks, gainedMark];
+      const { removedMark, gainedMark, marks } = previewMarks(state, choice);
 
       return {
         ...state,
@@ -901,7 +953,8 @@ export function reduceGame(state: GameState, action: GameAction): GameState {
           eventId: event.id,
           choice: choice.verb,
           outcome: choice.outcome,
-          changes: choice.changes,
+          changes: effectiveChanges(state.resources, choice.changes),
+          changesApplied: true,
           mark: gainedMark,
           removedMarkTitle: removedMark?.title ?? null,
           failedResource,

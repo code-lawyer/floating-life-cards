@@ -1,5 +1,6 @@
 import packageInfo from '../../package.json';
-import { getStartingIdentity } from './identities';
+import { getArchetype, getStartingIdentity } from './identities';
+import { REQUIRED_RECORD_IDS } from './playtestBatch';
 import { RESOLUTION_LABEL } from './presentation';
 import { getPrototypeChapter } from './prototype';
 import type { GameState } from './types';
@@ -10,7 +11,7 @@ const OUTCOME_LABEL = {
   loss: '受挫',
 } as const;
 
-export function formatPrototypePlaytestRecord(state: GameState): string | null {
+export function formatPrototypePlaytestRecord(state: GameState, recordId = ''): string | null {
   if (state.mode !== 'prototype' || state.phase !== 'encounter-result' || !state.encounter?.resolved) return null;
   const identity = getStartingIdentity(state.startingIdentity);
   if (!identity) return null;
@@ -24,8 +25,9 @@ export function formatPrototypePlaytestRecord(state: GameState): string | null {
 > 由本机结案状态生成，不联网，不包含试玩者姓名、联系方式或访谈回答。
 
 - 构建版本：${packageInfo.version}
+- 匿名记录编号（主持人填写）：${REQUIRED_RECORD_IDS.includes(recordId) ? recordId : '待主持人填写'}
 - 试玩身份：${identity.title}
-- 身份被动：${identity.passiveText}
+- 身份被动：${getArchetype(state.archetypeId)?.passiveText ?? identity.passiveText}
 - 原型种子：${state.seed}
 - 结果：${state.encounter.resolution ? RESOLUTION_LABEL[state.encounter.resolution] : '未结'}
 - 推进：${state.encounter.progress} / ${chapter.target}

@@ -156,6 +156,7 @@ export interface Chapter {
   intents: Intent[];
   clearedText: string;
   compromisedText: string;
+  exhaustedText: string;
   reframedText: string;
 }
 
@@ -216,6 +217,8 @@ export interface GrowthResult {
   choice: string;
   card: LifeCard;
   changes: Partial<Resources>;
+  /** Older v9 results stored the nominal value before resource limits. */
+  changesApplied?: true;
   costText: string;
   text: string;
   trackEffect?: SchoolTrack;
@@ -226,6 +229,7 @@ export interface AdultEventResult {
   choice: string;
   outcome: string;
   changes: Partial<Resources>;
+  changesApplied?: true;
   mark: AdultMark | null;
   removedMarkTitle: string | null;
   failedResource: ResourceKey | null;

@@ -28,13 +28,10 @@ jobs:
       - name: Install project dependencies
         run: npm ci --engine-strict
 
-      - name: Check dependency advisories
-        run: npm audit --audit-level=high --registry=https://registry.npmjs.org
-
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
-      - name: Run tests, build, and browser journeys
+      - name: Check dependencies, content, tests, build, and browser journeys
         run: npm run verify
 
       - name: Preserve browser failure evidence

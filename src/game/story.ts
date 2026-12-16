@@ -405,7 +405,7 @@ export const ECHO_ADULT_EVENTS: AdultEvent[] = [
     id: 'echo-first-love', afterChapter: 2, age: 29, category: '初恋回响', title: '站台上的那张熟面孔',
     artId: 'relationship-crossroad', isEcho: true,
     echo: { sourceAge: 16, text: '十六岁那张纸条，在二十九岁换乘站里突然有了回声。' },
-    text: '地铁换乘口撞见十六岁的林舟。便利店里聊起弯路，对方轻声问：还有没有可能再并肩？',
+    text: '在地铁换乘口，你又遇见了十六岁那年认识的林舟。便利店里聊起弯路，对方轻声问：还有没有可能再并肩？',
     question: '少年悸动撞上二十九岁现实，你怎么答？',
     choices: [
       { id: 'reconnect', verb: '认真约定保持联系，允许生长', detail: '不盲目抛下眼前，也不焊死心门。', changes: { heart: 2, bonds: 1 }, mark: MARKS.mutualAid, trait: 'empathy', outcome: '走出便利店天在下小雨，心口久违地重新暖了起来。' },
@@ -432,11 +432,11 @@ export const ECHO_ADULT_EVENTS: AdultEvent[] = [
     artId: 'mentor-young', isEcho: true,
     echo: { sourceAge: '出身', text: '走过五场风浪，你重新摸到从零岁起留在身边的旧物。' },
     text: '整理旧箱翻出那件最早的旧物。年轻亲友来问：普通人这一生，到底怎样才算赢？',
-    question: '四十岁回望，你怎么定义自己打过的牌？',
+    question: '四十一岁回望，你怎么定义自己打过的牌？',
     choices: [
       { id: 'keep-playing', verb: '不把普通牌看轻，就一直在牌桌上', detail: '每张认真打出的牌都算数。', changes: { heart: 1, energy: 1 }, mark: MARKS.mentor, trait: 'nerve', outcome: '你把旧物擦干净，放回了伸手就能摸到的抽屉。' },
       { id: 'gentle-peace', verb: '保住心气和在乎的人，比分数重要', detail: '不把人生熬成只剩输赢的竞赛。', changes: { bonds: 1, energy: 1 }, mark: MARKS.mentor, trait: 'empathy', outcome: '暮色温柔，你第一次彻底不再拿别人的标尺量自己。' },
-      { id: 'keep-learning', verb: '四十岁依然可以重新起手', detail: '过去是底牌，不是钉死原地的钉子。', changes: { heart: 1, energy: 1 }, mark: MARKS.studentAgain, trait: 'insight', outcome: '你在本子新页写下明年想学的小事。档案暂结，日子仍在继续。' },
+      { id: 'keep-learning', verb: '四十一岁依然可以重新起手', detail: '过去是底牌，不是钉死原地的钉子。', changes: { heart: 1, energy: 1 }, mark: MARKS.studentAgain, trait: 'insight', outcome: '你在本子新页写下明年想学的小事。档案暂结，日子仍在继续。' },
     ],
   },
 ];
@@ -517,9 +517,13 @@ export function personalPostscript(state: GameState): string {
     ? `后来整理${keepsake}时，你又想起「${mostUsed.title}」——这张${originPhrase}，陪你走过了 ${state.cardUsage[mostUsed.id]} 轮对局。`
     : `后来你重新收好${keepsake}，把这 ${state.cards.length} 段记忆一页页折进档案。`;
   const part2 = archetype ? `从「${archetype.title}」起手，` : '';
-  const lastEcho = getLifeThreads(state).filter((item) => item.choice).at(-1);
-  const part3 = lastEcho
-    ? `在「${lastEcho.adultEvent.title}」里，你最终选了：${lastEcho.choice}。`
+  const lastEcho = state.adultEventsResolved
+    .map((id) => ECHO_ADULT_EVENTS.find((event) => event.id === id))
+    .filter((event) => event !== undefined).at(-1);
+  const choiceId = lastEcho && state.storyFlags[`adult:${lastEcho.id}`];
+  const choice = lastEcho?.choices.find((item) => item.id === choiceId);
+  const part3 = lastEcho && choice
+    ? `在「${lastEcho.title}」里，你最终选了「${choice.verb}」。`
     : '没有被写进简历的下午，同样组成了今天的你。';
   return `${part1}${part2}${part3}`;
 }

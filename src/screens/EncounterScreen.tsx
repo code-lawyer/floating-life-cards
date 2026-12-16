@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ApproachMark } from '../components/ApproachMark';
 import { HandOption } from '../components/HandOption';
 import { SceneArt } from '../components/SceneArt';
@@ -12,6 +12,7 @@ import {
   previewCardPlay,
 } from '../game/game';
 import { requestJudgeNarration } from '../game/judge';
+import { MAX_RESOURCE } from '../game/constants';
 import { APPROACH_CLASS } from '../game/presentation';
 import { getChapterSceneVisual } from '../game/visuals';
 import type { Dispatch } from 'react';
@@ -30,7 +31,18 @@ export function EncounterScreen({ state, dispatch, endpoint }: {
   const totalChapters = getChaptersForState(state).length;
   const chapterVisual = getChapterSceneVisual(chapter.artChapterId, chapter.title);
   const encounter = state.encounter!;
-  const encounterKey = `${state.seed}-${encounter.chapterIndex}-${encounter.round}-${encounter.records.length}`;
+  const worldCard = useRef<HTMLElement>(null);
+  const previousRound = useRef(encounter.round);
+  useLayoutEffect(() => {
+    if (encounter.round === previousRound.current) return;
+    previousRound.current = encounter.round;
+    const card = worldCard.current?.getBoundingClientRect();
+    const top = Math.max(0, document.querySelector('.app-header')?.getBoundingClientRect().bottom ?? 0);
+    if (card && (card.top < top || card.bottom > window.innerHeight)) {
+      window.scrollBy({ top: card.top - top - 10, behavior: 'instant' });
+    }
+  }, [encounter.round]);
+  const encounterKey = `${state.seed}-${encounter.chapterIndex}-${encounter.round}-${encounter.records.length}-${encounter.redrawUsed}`;
   const pendingCard = pendingPlay?.encounterKey === encounterKey ? pendingPlay.cardId : null;
   const reframeConfirm = reframeConfirmKey === encounterKey;
 
@@ -45,6 +57,7 @@ export function EncounterScreen({ state, dispatch, endpoint }: {
   const worldPower = getWorldPower(state)!;
   const passives = getActivePassives(state);
   const redrawCost = getRedrawEnergyCost(state);
+  const energyFull = state.resources.energy >= MAX_RESOURCE;
   const canRedraw = !encounter.redrawUsed && (redrawCost === 0 || state.resources.energy > redrawCost);
   const lastRecord = encounter.records.at(-1);
 
@@ -68,12 +81,14 @@ export function EncounterScreen({ state, dispatch, endpoint }: {
 
   return (
     <main className="encounter-screen">
-      <SceneArt visual={chapterVisual} className="scene-art--encounter" />
-
       <div className="encounter-shell">
         <header className="encounter-header">
+          <SceneArt visual={chapterVisual} className="scene-art--encounter" />
           <div>
-            <p className="eyebrow">第 {encounter.chapterIndex + 1} / {totalChapters} 章 · {chapter.year} 岁 · {chapter.location}</p>
+            <p className="eyebrow">
+              <span>第 {encounter.chapterIndex + 1} / {totalChapters} 章 · {chapter.year} 岁</span>
+              {' · '}<span>{chapter.location}</span>
+            </p>
             <h1>{chapter.title}</h1>
             <p className="encounter-premise">{chapter.premise}</p>
           </div>
@@ -90,7 +105,7 @@ export function EncounterScreen({ state, dispatch, endpoint }: {
         </header>
 
         <section className="table-top">
-          <article className={`world-card world-card--${APPROACH_CLASS[encounter.currentIntent.approach]}`}>
+          <article ref={worldCard} aria-live="polite" className={`world-card world-card--${APPROACH_CLASS[encounter.currentIntent.approach]}`}>
             <div className="world-card__meta">
               <span className="world-card__tag">世界出牌</span>
               <ApproachMark approach={encounter.currentIntent.approach} />
@@ -150,7 +165,7 @@ export function EncounterScreen({ state, dispatch, endpoint }: {
                   disabled={Boolean(pendingCard)}
                   onClick={() => setReframeConfirmKey(encounterKey)}
                 >
-                  体面止损（精力 +1）
+                  体面止损（{energyFull ? '精力已达上限' : '精力 +1'}）
                 </button>
               )}
             </div>
@@ -158,7 +173,7 @@ export function EncounterScreen({ state, dispatch, endpoint }: {
 
           {reframeConfirm && (
             <div className="reframe-confirm" role="alert">
-              <span>主动退出本场牌局、恢复 1 点精力并按「体面止损」结案？</span>
+              <span>{energyFull ? '精力已达上限。' : '可恢复 1 点精力。'}主动退出本场牌局并按「体面止损」结案？</span>
               <div>
                 <button type="button" className="text-button" onClick={() => setReframeConfirmKey(null)}>再想想</button>
                 <button type="button" className="primary-button" onClick={() => dispatch({ type: 'REFRAME_ENCOUNTER' })}>确认止损</button>
@@ -166,7 +181,8 @@ export function EncounterScreen({ state, dispatch, endpoint }: {
             </div>
           )}
 
-          <div className="hand-grid">
+          {/* A remaining card can move into a different slot. Retire all previous click targets on a new deal. */}
+          <div className="hand-grid" key={encounterKey}>
             {handCards.map((card) => (
               <HandOption
                 key={card.id}

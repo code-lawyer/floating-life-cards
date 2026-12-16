@@ -7,10 +7,41 @@ import { buildToFirstEncounter } from '../test/storyFixture';
 function HeaderHarness({ onWiki = vi.fn(), onReset = vi.fn() }: { onWiki?: () => void; onReset?: () => void }) {
   const [endpoint, setEndpoint] = useState('');
   const state = buildToFirstEncounter(1, 'moderate');
-  return <AppHeader state={state} endpoint={endpoint} setEndpoint={setEndpoint} onWiki={onWiki} onReset={onReset} />;
+  return <AppHeader state={state} endpoint={endpoint} setEndpoint={setEndpoint} onWiki={onWiki} onReset={onReset} onHelp={vi.fn()} />;
 }
 
 describe('AppHeader 顶部栏', () => {
+  it('地址草稿在关闭时丢弃，测试只发示例，启用与停用都必须明确选择', async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response('{"text":"模拟连接"}'));
+    vi.stubGlobal('fetch', fetch);
+    const address = 'http://127.0.0.1:8787/judge';
+    try {
+      render(<HeaderHarness />);
+      const settings = () => {
+        fireEvent.click(screen.getByRole('button', { name: '设置' }));
+        fireEvent.click(screen.getByText(/开发者接入/));
+        return screen.getByLabelText('中转端点 URL');
+      };
+      fireEvent.change(settings(), { target: { value: address } });
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(settings()).toHaveValue('');
+      expect(fetch).not.toHaveBeenCalled();
+      fireEvent.change(screen.getByLabelText('中转端点 URL'), { target: { value: address } });
+      fireEvent.click(screen.getByText('测试端点'));
+      expect(await screen.findByText('连接成功。')).toBeVisible();
+      expect(JSON.parse(fetch.mock.calls[0][1].body).chapter).toBe('连接测试');
+      expect(screen.getByText('默认 · 离线叙事')).toBeVisible();
+      fireEvent.click(screen.getByText('本次启用自定义叙事'));
+      expect(settings()).toHaveValue(address);
+      expect(screen.getByText('自定义叙事已启用')).toBeVisible();
+      fireEvent.click(screen.getByText('停用并清除地址'));
+      expect(settings()).toHaveValue('');
+      expect(fetch).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('展示四项正向资源（心气/余钱/人情/精力）及规则百科入口', () => {
     const onWiki = vi.fn();
     render(<HeaderHarness onWiki={onWiki} />);

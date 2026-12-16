@@ -53,6 +53,7 @@ export function getPrototypeChapter(identityId: StartingIdentityId): Chapter {
     index: 0,
     year: 24,
     title: '合同上没有写的事',
+    exhaustedText: '时限到了，合同里的疑问仍没能谈清。桌上那支笔，谁都没再去碰。',
     artChapterId: 'contract-terms',
     target: 7,
     rounds: 4,

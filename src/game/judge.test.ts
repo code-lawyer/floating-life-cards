@@ -14,6 +14,18 @@ afterEach(() => {
 });
 
 describe('可选叙事裁判', () => {
+  it('仅允许 HTTPS 或本机 HTTP，不携带凭据、来源页面地址或跟随重定向', async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response('{"text":"一段话"}'));
+    vi.stubGlobal('fetch', fetch);
+    const invalid = ['file:///judge', 'relative', 'http://example.com', 'https://user:secret@example.com', 'https://example.com/?key=test', 'https://example.com/#fragment'];
+    expect(await Promise.all(invalid.map((address) => requestJudgeNarration(address, REQUEST)))).toEqual(invalid.map(() => null));
+    expect(fetch).not.toHaveBeenCalled();
+    expect(await requestJudgeNarration('http://localhost:8787/judge', REQUEST)).toBe('一段话');
+    expect(fetch).toHaveBeenCalledWith('http://localhost:8787/judge', expect.objectContaining({
+      credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+    }));
+  });
+
   it('空端点直接使用本地裁判', async () => {
     expect(await requestJudgeNarration('', REQUEST)).toBeNull();
   });

@@ -9,36 +9,49 @@ export interface SceneVisual {
   src: string;
   alt: string;
   caption: string;
-  desktopPosition: string;
-  mobilePosition: string;
+  panelCuts?: readonly [number, number];
   tone: SceneTone;
 }
 
-interface VisualLayout {
-  desktopPosition: string;
-  mobilePosition: string;
-}
+export const ART_WIDTH = 1672;
+export const ART_HEIGHT = 941;
 
-const VISUAL_LAYOUTS: readonly VisualLayout[] = [
-  { desktopPosition: '50% 48%', mobilePosition: '50% 50%' },
-  { desktopPosition: '54% 46%', mobilePosition: '56% 50%' },
-  { desktopPosition: '48% 52%', mobilePosition: '44% 54%' },
-  { desktopPosition: '56% 48%', mobilePosition: '60% 52%' },
-];
+// The illustrations are also reused in family previews and echoes. Keep the
+// two cuts in original image pixels, independent of age and story phase.
+const PANEL_CUTS: Partial<Record<string, readonly [number, number]>> = {
+  './art/adult-care-years-v1.webp': [568, 1103],
+  './art/adult-checkup-v1.webp': [557, 1112],
+  './art/adult-empty-week-v1.webp': [577, 1102],
+  './art/adult-first-salary-v1.webp': [556, 1108],
+  './art/adult-friend-loan-v1.webp': [555, 1115],
+  './art/adult-friend-startup-v1.webp': [550, 1122],
+  './art/adult-hometown-flat-v1.webp': [554, 1101],
+  './art/adult-lease-renewal-v1.webp': [555, 1115],
+  './art/adult-mentor-young-v1.webp': [555, 1115],
+  './art/adult-night-class-v1.webp': [544, 1079],
+  './art/adult-parent-call-v1.webp': [548, 1122],
+  './art/adult-relationship-crossroad-v1.webp': [578, 1117],
+  './art/adult-study-again-v1.webp': [564, 1115],
+  './art/growth-07-v1.webp': [533, 1127],
+  './art/growth-09-v1.webp': [594, 1132],
+  './art/growth-10-v1.webp': [583, 1080],
+  './art/growth-12-v1.webp': [548, 1099],
+  './art/growth-13-v1.webp': [496, 1167],
+  './art/growth-15-v1.webp': [550, 1113],
+  './art/growth-16-v1.webp': [567, 1096],
+  './art/growth-17-v1.webp': [496, 1095],
+};
 
-function layoutFor(index: number): VisualLayout {
-  return VISUAL_LAYOUTS[Math.abs(index) % VISUAL_LAYOUTS.length]!;
-}
-
-function makeVisual(visual: Omit<SceneVisual, keyof VisualLayout>, layout: VisualLayout): SceneVisual {
-  return { ...visual, ...layout };
+function makeVisual(visual: SceneVisual): SceneVisual {
+  const panelCuts = PANEL_CUTS[visual.src];
+  return panelCuts ? { ...visual, panelCuts } : visual;
 }
 
 const SCENE_VISUALS: Record<StaticSceneVisualId, SceneVisual> = {
-  origin: makeVisual({ id: 'origin', src: './art/origin-key-art-v1.webp', alt: '清晨门口等待上学的旧书包', caption: '人生档案 00 · 家境是起点，不是终点', tone: 'childhood' }, layoutFor(1)),
-  'contract-table': makeVisual({ id: 'contract-table', src: './art/contract-key-art-v1.webp', alt: '签字倒计时前摆在桌上的合同与工作装备', caption: '成年困局 · 世界已经把问题放到桌上', tone: 'adult' }, layoutFor(3)),
-  deck: makeVisual({ id: 'deck', src: './art/deck-key-art-v1.webp', alt: '摊开在桌上的十二张童年记忆档案', caption: '十八岁 · 带上哪些经历进入成年', tone: 'threshold' }, layoutFor(2)),
-  ending: makeVisual({ id: 'ending', src: './art/ending-key-art-v1.webp', alt: '旧档案围着一本仍有许多空白页的人生册', caption: '人生档案 · 暂时结卷，不是停止生长', tone: 'aftermath' }, layoutFor(1)),
+  origin: makeVisual({ id: 'origin', src: './art/origin-key-art-v1.webp', alt: '清晨门口等待上学的旧书包', caption: '人生档案 00 · 家境是起点，不是终点', tone: 'childhood' }),
+  'contract-table': makeVisual({ id: 'contract-table', src: './art/contract-key-art-v1.webp', alt: '签字倒计时前摆在桌上的合同与工作装备', caption: '成年困局 · 世界已经把问题放到桌上', tone: 'adult' }),
+  deck: makeVisual({ id: 'deck', src: './art/deck-key-art-v1.webp', alt: '摊开在桌上的十二张童年记忆档案', caption: '十八岁 · 带上哪些经历进入成年', tone: 'threshold' }),
+  ending: makeVisual({ id: 'ending', src: './art/ending-key-art-v1.webp', alt: '旧档案围着一本仍有许多空白页的人生册', caption: '人生档案 · 暂时结卷，不是停止生长', tone: 'aftermath' }),
 };
 
 const GROWTH_ART_MAP: Record<string, string> = {
@@ -98,7 +111,7 @@ export function getOriginSceneVisual(tier: FamilyTier): SceneVisual {
       alt: '暮色落地窗旁灯火温润的深木餐桌与规划册',
       caption: '人生档案 00 · 富贵之家，筹码与期待并存',
       tone: 'childhood',
-    }, layoutFor(1));
+    });
   }
   if (tier === 'humble') {
     return makeVisual({
@@ -107,7 +120,7 @@ export function getOriginSceneVisual(tier: FamilyTier): SceneVisual {
       alt: '暖灯下的家用账本、硬币、帆布围裙与旧书包',
       caption: '人生档案 00 · 贫困人家，早熟与耐力并存',
       tone: 'childhood',
-    }, layoutFor(2));
+    });
   }
   return SCENE_VISUALS.origin;
 }
@@ -121,7 +134,7 @@ export function getGrowthSceneVisual(artId: string, age: number, title: string):
     alt: `${age} 岁「${title}」`,
     caption: `成长档案 ${String(age).padStart(2, '0')} · ${title}`,
     tone: 'childhood',
-  }, layoutFor(age));
+  });
 }
 
 export function getChapterSceneVisual(artChapterId: string, title: string): SceneVisual {
@@ -133,7 +146,7 @@ export function getChapterSceneVisual(artChapterId: string, title: string): Scen
     alt: `成年牌局「${title}」的现场`,
     caption: `成年牌局 · ${title}`,
     tone: 'adult',
-  }, layoutFor(artChapterId.length));
+  });
 }
 
 export function getChapterResultSceneVisual(artChapterId: string, title: string): SceneVisual {
@@ -156,5 +169,5 @@ export function getAdultEventSceneVisual(artId: string, age: number, title: stri
     alt: `${age} 岁「${title}」`,
     caption: `成年档案 ${age} 岁 · ${title}`,
     tone: 'adult',
-  }, layoutFor(age));
+  });
 }

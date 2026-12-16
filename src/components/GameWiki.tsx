@@ -65,7 +65,7 @@ export function GameWiki({ onClose }: { onClose: () => void }) {
               </div>
               <div>
                 <dt>换手与止损</dt>
-                <dd>每场限 1 次「换一手」（通常精力 −1）；第 2 轮起可随时「体面止损」，恢复 1 点精力并换轨离场，避免把资源耗到归零。</dd>
+                <dd>每场限 1 次「换一手」（通常精力 −1）。正式故事第 2 轮起可「体面止损」，恢复 1 点精力（最高 9 点）并换轨离场。</dd>
               </div>
             </dl>
           </section>
@@ -92,7 +92,8 @@ export function GameWiki({ onClose }: { onClose: () => void }) {
         {tab === 'resources' && (
           <section className="wiki-section">
             <h3>四项资源与失败条件</h3>
-            <p>顶部四项资源上限均为 9，<strong>数值越高越宽裕；任意一项掉到 0，本局立刻失败并提前结卷</strong>。</p>
+            <p>四项资源上限均为 9。童年每项至少保留 1 点。18 岁结束成长时，心气不足 4 点会补到 4，精力不足 5 点会补到 5。</p>
+            <p><strong>进入成年后，任意一项掉到 0，本局立刻失败并提前结卷。</strong></p>
             <dl className="wiki-list">
               {RESOURCE_KEYS.map((key) => (
                 <div key={key}>

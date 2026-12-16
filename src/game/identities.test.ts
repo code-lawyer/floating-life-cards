@@ -3,6 +3,23 @@ import { ARCHETYPES, STARTING_IDENTITIES, deriveStartingIdentity } from './ident
 import { FAMILY_TIERS } from './content';
 
 describe('v3.0 三出身 × 三成年身份 = 九种起手格局', () => {
+  it('志愿和最终身份不一致时揭示各项加分与同分处理', () => {
+    const input = {
+      tier: 'affluent', schoolTrack: 'key-high', traits: { insight: 4, nerve: 5, empathy: 0 },
+      storyFlags: { 'growth:18': '18b' },
+    } as const;
+    const outcome = deriveStartingIdentity(input);
+    expect(outcome.identityId).toBe('elite-graduate');
+    const reason = outcome.reasons.join(' ');
+    expect(reason).toContain('实操技能');
+    expect(reason).toContain('重点高中 +4');
+    expect(reason).toContain('洞察 +4');
+    expect(reason).toContain('家境 +1');
+    expect(reason).toContain('同分');
+    expect(reason).toContain('名校毕业生 9');
+    expect(reason).toContain('职校技术员 9');
+  });
+
   it('3×3 矩阵完整定义九种起手格局，且每种格局具备独立被动与格局记忆牌', () => {
     for (const tier of FAMILY_TIERS) {
       for (const identity of STARTING_IDENTITIES) {

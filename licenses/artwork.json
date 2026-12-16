@@ -1,0 +1,368 @@
+[
+  {
+    "asset": "public/art/adult-care-years-v1.webp",
+    "sha256": "0204f20f275fcbb29629745b1faf2cd73ae3fc854e0616dbd34f4eb447963862",
+    "batch": "original",
+    "source": "exec-1890a482-af45-4b18-ac46-a03cf2460418.png",
+    "sourceSHA256": "c327b16bf3dd4e06e5ef816708576bb8f091d7cdc8be1a00e524b04b46aefda2",
+    "rmse": 2.793,
+    "next": 54.294
+  },
+  {
+    "asset": "public/art/adult-checkup-v1.webp",
+    "sha256": "68d30a688d9e9dcc9993b0d84ebf46d935ef985649157c57a4d7c0a88fa3c219",
+    "batch": "original",
+    "source": "exec-13cdf371-ab88-407a-8fb1-f0c02ecb1f41.png",
+    "sourceSHA256": "e6663fab5b75511029af9c2ea38c0c1f417bdd8d055bc1adc8911395882985a0",
+    "rmse": 3.716,
+    "next": 48.202
+  },
+  {
+    "asset": "public/art/adult-empty-week-v1.webp",
+    "sha256": "4ae3cac573cd00411bf583e2f00c41f95308588c60ccd7a6bd8e31a033b0e108",
+    "batch": "original",
+    "source": "exec-1060ca99-3e4d-4a57-822f-419b710952b8.png",
+    "sourceSHA256": "7665674c25f1fb7d5f60543accc7746abc882e1e954e27fa96b520e8e1bc769a",
+    "rmse": 2.554,
+    "next": 50.511
+  },
+  {
+    "asset": "public/art/adult-first-salary-v1.webp",
+    "sha256": "6c0acd22222563fdf601723a2c336acf2f752075db86844d4823724c02ba3700",
+    "batch": "original",
+    "source": "exec-0dc99604-e9ac-4c32-8e0c-3aebc197bd7f.png",
+    "sourceSHA256": "0725b7fdd3242713d290fb7dc3b09fc205004663252c3d917dddab712d09bf56",
+    "rmse": 3.597,
+    "next": 37.147
+  },
+  {
+    "asset": "public/art/adult-friend-loan-v1.webp",
+    "sha256": "36d3989b6612a32730252dcb820601eb6010d341e62f4a1db74b22c250d68878",
+    "batch": "original",
+    "source": "exec-6de16cb2-9d62-44d7-bd6f-1732c188f1a2.png",
+    "sourceSHA256": "cdac19ec50aeeb517a9bff9f06e50ab365e952bcccd7c9e71e2a57e0fd39346d",
+    "rmse": 2.985,
+    "next": 37.306
+  },
+  {
+    "asset": "public/art/adult-friend-startup-v1.webp",
+    "sha256": "d73631383e2f72e8198921ef2ddcdd2d8a4e356093cd4ea6d0c444a2a552df7f",
+    "batch": "original",
+    "source": "exec-5cceb413-5d74-4b60-9892-723a8ab6c6cd.png",
+    "sourceSHA256": "29e8b2bf9622d15bd5b966dbc0a9ae2239e4c3e314975443dead589b5bb793c2",
+    "rmse": 3.206,
+    "next": 48.726
+  },
+  {
+    "asset": "public/art/adult-hometown-flat-v1.webp",
+    "sha256": "652be280d35e68bc00f8612510c8699aff8fa29c3262b6427fc13d95773ff284",
+    "batch": "original",
+    "source": "exec-082f6eea-4e9b-405b-9bbb-4cc2b027aacf.png",
+    "sourceSHA256": "40ba7ac58976301da700cb5e8145b19a0261db660f630665957bf9460ca999d1",
+    "rmse": 3.364,
+    "next": 57.005
+  },
+  {
+    "asset": "public/art/adult-lease-renewal-v1.webp",
+    "sha256": "932f5bad0f0c356f5d9c077718577bb6b38f31e35742b82e10d16e0cc2b60cfc",
+    "batch": "original",
+    "source": "exec-13389536-e941-4c73-a6a7-f0110113157e.png",
+    "sourceSHA256": "402113be9fdf87331133100d6937dea4a7a5713a847ae7ef54cd0a4c6ad210a3",
+    "rmse": 3.819,
+    "next": 46.134
+  },
+  {
+    "asset": "public/art/adult-mentor-young-v1.webp",
+    "sha256": "d0c2e3e3430b5a030c97782881a7fd10016d2e6abfa881a879a4cc873384a639",
+    "batch": "original",
+    "source": "exec-1c4588cf-8d5f-402b-a445-0e59e96c0d78.png",
+    "sourceSHA256": "361f1fec9a781d641f8ba9839c1ce074815621cffe92b33e3da95ab653e75183",
+    "rmse": 2.841,
+    "next": 42.193
+  },
+  {
+    "asset": "public/art/adult-night-class-v1.webp",
+    "sha256": "d2298e01388cefe70c14671e12fdea3cf5284a6d227d0ed376d6cea5cca7bd49",
+    "batch": "original",
+    "source": "exec-15c5b23b-4112-46a0-9e9c-bbd400004d16.png",
+    "sourceSHA256": "aebf504e6a1f556d3086ceb7154fa5d22cd671ca7d71e3e140f0b77d47e5f888",
+    "rmse": 2.768,
+    "next": 43.271
+  },
+  {
+    "asset": "public/art/adult-origin-echo-v1.webp",
+    "sha256": "620341279182f6d2cc36ac3d1488fbb4492cb8e177fbd5a19f9cb4989e74b090",
+    "batch": "v3",
+    "source": "adult_origin_echo_1797321361288.jpg",
+    "sourceSHA256": "9a5dbc80a6a680a1efdf08d4169d86c2d08ff201e88d2e776a61cc727b89acf7",
+    "references": [
+      "origin-key-art-v1.webp",
+      "chapter-first-job-v1.webp"
+    ],
+    "exactRebuild": true
+  },
+  {
+    "asset": "public/art/adult-parent-call-v1.webp",
+    "sha256": "3af02927fb7d1df71afeb409fe263795428168617ccb4213c2f6c391552f866f",
+    "batch": "original",
+    "source": "exec-bfa0a062-7278-4750-989c-a990271f2d47.png",
+    "sourceSHA256": "e5eefc86e3cb9e65cb1024b75b0d6a66e7ce9db89eac857fb87089b884c91cab",
+    "rmse": 3.386,
+    "next": 46.741
+  },
+  {
+    "asset": "public/art/adult-relationship-crossroad-v1.webp",
+    "sha256": "4846fb94d3d02f44b46afe1acd046acfb0ceea8a7ad3e4a28c46e7bfd3ce11a6",
+    "batch": "original",
+    "source": "exec-28b77b70-dc92-427d-b323-cdd685f76100.png",
+    "sourceSHA256": "6c8976ac3d3b37c48a9eb8257297e1ebfbcf4635275009ce244a950ebc17e381",
+    "rmse": 3.384,
+    "next": 55.828
+  },
+  {
+    "asset": "public/art/adult-study-again-v1.webp",
+    "sha256": "bccffb135c0df6a212eb9f08451256d73976f7c10971e3ce4ad970306830460c",
+    "batch": "original",
+    "source": "exec-5d7fe82e-e2d8-4fed-ad95-177849804580.png",
+    "sourceSHA256": "72e0ac5040ee1ed2002801d9dbb865a565685a837da4630e245a916e8fe32e2b",
+    "rmse": 3.645,
+    "next": 53.769
+  },
+  {
+    "asset": "public/art/chapter-city-v1.webp",
+    "sha256": "30bb7ac946de4397e9ccc380101bf1fd9ca2a37a3c00a64969bc0f6f460c4339",
+    "batch": "original",
+    "source": "exec-a7515a4e-71ca-4653-8d37-cb5a54ac4034.png",
+    "sourceSHA256": "ab74a7e39faadbefb774817ca60623a7721b31d6394c9f9fbeb76be2bfd0d97a",
+    "rmse": 2.887,
+    "next": 34.838
+  },
+  {
+    "asset": "public/art/chapter-first-job-v1.webp",
+    "sha256": "dff2a2a29126160d8784b25d2ee9eb57980da7885b78023eceb1bd836294e3d0",
+    "batch": "original",
+    "source": "exec-d94b1fe4-4ad7-40cb-8fa6-45f82ba07c70.png",
+    "sourceSHA256": "7d0ecbeaf16ee7ab6e15608ce2fb85d7cd8e75f98594f431243d141bd897f757",
+    "rmse": 3.369,
+    "next": 42.468
+  },
+  {
+    "asset": "public/art/chapter-proposal-v1.webp",
+    "sha256": "172fd3886115afc4bae8a33ed605f7439a1d07bc453e4e66cf1d810642e42efe",
+    "batch": "original",
+    "source": "exec-b00bdf81-11a7-4f03-8534-227e758a10f0.png",
+    "sourceSHA256": "a5727e2d3b0d13577cae237ad697ddf654905e2e78e8c2c240de699d86ce23e6",
+    "rmse": 3.094,
+    "next": 37.959
+  },
+  {
+    "asset": "public/art/chapter-trust-v1.webp",
+    "sha256": "7e767c293a8f0284db781cc23c17070e92b4353254bb937e6bb0c202daa1c082",
+    "batch": "original",
+    "source": "exec-eacf7d50-c498-4b8a-93ba-fb76524acf88.png",
+    "sourceSHA256": "69651272db8f7e5844a3b174bec062acf15618aec8df5d1d053cc1b8fc3fcde0",
+    "rmse": 2.75,
+    "next": 36.858
+  },
+  {
+    "asset": "public/art/chapter-turning-v1.webp",
+    "sha256": "781927e3df552b395db8932b0b3f19c2dc425819b62e920001fb3e3a267fc4fa",
+    "batch": "original",
+    "source": "exec-d3a8a6c5-1a57-4d0d-b939-2376c048c1ba.png",
+    "sourceSHA256": "9561e76b08097d205c07ca87f58595d3c62bbe97e81e81420d2f7f6d214aa701",
+    "rmse": 2.368,
+    "next": 34.141
+  },
+  {
+    "asset": "public/art/contract-key-art-v1.webp",
+    "sha256": "7dbb71760bb153c31ce7dae4a346da2e21deb0d6d193bc318674947c74928d40",
+    "batch": "original",
+    "source": "exec-73d3168b-45b6-42dc-b9f9-0b724bbb7e4a.png",
+    "sourceSHA256": "cc7b0c9b93eb1f0e50e25b98a24b4c8389fda6ffd63d0530ccad5f7e460ca043",
+    "rmse": 2.48,
+    "next": 39.482
+  },
+  {
+    "asset": "public/art/deck-key-art-v1.webp",
+    "sha256": "b57a1baf84f99552d6b291dc15fd90c4cfe3f4c45ff170213e6dacfd60e04ec3",
+    "batch": "original",
+    "source": "exec-957334b6-7078-48b5-b141-d5c5e0231f4a.png",
+    "sourceSHA256": "07dd48f49582ac5158801523dca03094005c73c6e74962bf3d5c516e272f71ac",
+    "rmse": 2.991,
+    "next": 51.253
+  },
+  {
+    "asset": "public/art/ending-key-art-v1.webp",
+    "sha256": "4dc048b4107c5e8140ce749c511dd358372ffd1658bf7d2d599656d1e532b9be",
+    "batch": "original",
+    "source": "exec-83f71bc5-70ee-45b9-970f-861c0a79bde4.png",
+    "sourceSHA256": "6aa4b599d308d8f4a1d35e4c17251b090f7fe08505ffe166c6435c47e6732edb",
+    "rmse": 2.676,
+    "next": 64.327
+  },
+  {
+    "asset": "public/art/growth-07-v1.webp",
+    "sha256": "e4e021c28da2dce02d7ba23545f9d112b547a671816f37530c8763b17da9fd77",
+    "batch": "original",
+    "source": "exec-6dbae0be-5642-4326-9d96-fde8f7d07ea6.png",
+    "sourceSHA256": "a8baa573a43f53e49c1893240c32920a938c97e560b54fbd4f9b99830677dae3",
+    "rmse": 3.587,
+    "next": 46.922
+  },
+  {
+    "asset": "public/art/growth-09-v1.webp",
+    "sha256": "d734df1cc686ce913511b3c3f05eaf801158e02f81214a0cc32cc7af4d622d2e",
+    "batch": "original",
+    "source": "exec-65ec4606-b9df-46eb-ae28-0ab28ddae65e.png",
+    "sourceSHA256": "d84e0836b707dd30f7b51875df39297c03ff2061f56f8a6fe0986fc954e73e28",
+    "rmse": 3.147,
+    "next": 48.955
+  },
+  {
+    "asset": "public/art/growth-10-v1.webp",
+    "sha256": "1109114672a8fbbadcdd84f562f81ad1b6e65b0aa4a79b2bffb80b4481028e13",
+    "batch": "original",
+    "source": "exec-73781eaa-fd53-44b0-9a20-a18d81203e8d.png",
+    "sourceSHA256": "717d95c8af6605886309646ef4d97ea14dd20f241c8793d03a15cefa9eb7c76d",
+    "rmse": 3.748,
+    "next": 54.123
+  },
+  {
+    "asset": "public/art/growth-12-v1.webp",
+    "sha256": "583930f6cf14c0e1f304bc8d1af048a646d4d6a881a481a45d3d8215a698cd97",
+    "batch": "original",
+    "source": "exec-ba3ff963-9a84-4fb8-8651-e0f7b8b5d72a.png",
+    "sourceSHA256": "f3062095502bacbcd42b90bc8d1eb410a91dcd417d076efe716ee84ba4a79685",
+    "rmse": 4.474,
+    "next": 56.323
+  },
+  {
+    "asset": "public/art/growth-13-affluent-v1.webp",
+    "sha256": "7ab31632c562f5e69ef1dde73f7f6f01df552bf46a759a8e08ab1dc24863753f",
+    "batch": "v3",
+    "source": "growth_13_affluent_1797321400428.jpg",
+    "sourceSHA256": "020a754aba906708e44b589abe8e7cab8b96d731ff3f6221028713e87cd75104",
+    "references": [
+      "origin-key-art-v1.webp",
+      "chapter-first-job-v1.webp"
+    ],
+    "exactRebuild": true
+  },
+  {
+    "asset": "public/art/growth-13-moderate-v1.webp",
+    "sha256": "3377e5667d7a3c888a604e61c4f8f537b922e87b48d0c8f829b669b512ce8214",
+    "batch": "v3",
+    "source": "growth_13_moderate_1797321363222.jpg",
+    "sourceSHA256": "147c56dfb5f600ae05f0c36ab0978399c7fdbabf414a547939594d03a7804e3d",
+    "references": [
+      "origin-key-art-v1.webp",
+      "chapter-first-job-v1.webp"
+    ],
+    "exactRebuild": true
+  },
+  {
+    "asset": "public/art/growth-13-v1.webp",
+    "sha256": "3bafa99bff27b3ac9a5eafc42a489aac035afa066b81fc44efa2e00169067bad",
+    "batch": "original",
+    "source": "exec-c42f5193-35d0-4629-a9bf-90648f46982e.png",
+    "sourceSHA256": "47870bf91dbd0c05373cc53dbd00470c65d2c06e7ff8361a3696e88100adf3fe",
+    "rmse": 2.783,
+    "next": 49.847
+  },
+  {
+    "asset": "public/art/growth-14-sports-v1.webp",
+    "sha256": "d28a3997fe13b5417543800cbdba354c8a35c13218b59ad82fea565325210e01",
+    "batch": "v3",
+    "source": "growth_14_sports_1797321364296.jpg",
+    "sourceSHA256": "e7ce23faa2fb567502a4e112547b3d64023769fba1593f850be658b7b3e16ef3",
+    "references": [
+      "growth-12-v1.webp",
+      "origin-key-art-v1.webp"
+    ],
+    "exactRebuild": true
+  },
+  {
+    "asset": "public/art/growth-15-v1.webp",
+    "sha256": "67b06872cd0e8f9e8bbdc4e65795af8543faa06d699ec315d7a3c166dab26392",
+    "batch": "original",
+    "source": "exec-e56a5a4c-cf9f-4c0c-a62c-16cf9292a636.png",
+    "sourceSHA256": "a1aff7e62194d56403bd6889ac498779266908111c9ac06c586cd28ebc15a437",
+    "rmse": 3.833,
+    "next": 41.07
+  },
+  {
+    "asset": "public/art/growth-16-first-love-v1.webp",
+    "sha256": "2f9a9c043d3d446a5db0b1a772e870b4441a0740d480baf1ce3da7f4f8db183a",
+    "batch": "v3",
+    "source": "growth_16_first_love_v2_1797321405282.jpg",
+    "sourceSHA256": "8d142df60159cafc97f43d0c6d7a81491908087c09e2ed70d7babd2d996679cd",
+    "references": [
+      "origin-key-art-v1.webp",
+      "growth-14-v1.webp"
+    ],
+    "exactRebuild": true
+  },
+  {
+    "asset": "public/art/growth-16-v1.webp",
+    "sha256": "60904489dfa15aabc5c575b6b1ecb70cca45a44f363497d6e3e7a949e26c3571",
+    "batch": "original",
+    "source": "exec-9b4b5ef9-cb6a-4a7f-ba2b-8d6875aff805.png",
+    "sourceSHA256": "7c559a02bb88787cdc65d1463e41eab2c7953c5c2d3357be7074c7c9020617b0",
+    "rmse": 4.473,
+    "next": 48.354
+  },
+  {
+    "asset": "public/art/growth-17-v1.webp",
+    "sha256": "f021b839d33333c822210956f05ea1ec8e92abb769a739fa51a9f9698d19a3be",
+    "batch": "original",
+    "source": "exec-d77fc8b9-4efd-4720-869f-1e02e88d9c70.png",
+    "sourceSHA256": "3fc824f9400fbbd8a32fa533dbb436ed59a1fe9c6e3bb93990e60441fcb1474f",
+    "rmse": 4.031,
+    "next": 39.233
+  },
+  {
+    "asset": "public/art/origin-key-art-v1.webp",
+    "sha256": "71419fc158641df9985fc7354c8dacd17a348747034ad14abd0b5f877aa16566",
+    "batch": "original",
+    "source": "exec-54a797e5-7927-4cfe-a9bd-1c75e2c66715.png",
+    "sourceSHA256": "3cd500921a86c0deeef55aff1f02444f1e47e0de2399303cbbdb9802d3022294",
+    "rmse": 2.776,
+    "next": 31.168
+  },
+  {
+    "asset": "public/art/title-key-art-v1.webp",
+    "sha256": "127cecef26405840580278013b8aa2cbc606475240e10182be834a5fb1a40c84",
+    "batch": "original",
+    "source": "exec-e45549c8-33b2-461a-8548-6f95385b9398.png",
+    "sourceSHA256": "743e3b0b9d3b5e81eebc28bee545b947abd4eebd678e61638b16d8e4f97ae94d",
+    "rmse": 2.819,
+    "next": 44.355
+  },
+  {
+    "asset": "assets/app-icon-source.png",
+    "sha256": "cd2f7db364729af0f335a8cc1c83e82f2eddf87553ee65e28e6fa76bf75646d4",
+    "batch": "original",
+    "source": "exec-bb5bc3d9-92b0-4292-bb4d-5c25742ce489.png",
+    "sourceSHA256": "cd2f7db364729af0f335a8cc1c83e82f2eddf87553ee65e28e6fa76bf75646d4",
+    "rmse": 0,
+    "next": 72.59
+  },
+  {
+    "asset": "public/app-icon.webp",
+    "sha256": "668a95ca71265067d6c55905bb6230f6b9b59baf7374ba3fc8602e47974870d0",
+    "batch": "original",
+    "source": "exec-bb5bc3d9-92b0-4292-bb4d-5c25742ce489.png",
+    "sourceSHA256": "cd2f7db364729af0f335a8cc1c83e82f2eddf87553ee65e28e6fa76bf75646d4",
+    "rmse": 4.926,
+    "next": 72.233
+  },
+  {
+    "asset": "assets/app-icon.ico",
+    "sha256": "a5f3fd47b6e52c9df0085bf9af82c3da267f28902c586b2e54564c1003be3f39",
+    "batch": "original",
+    "source": "exec-bb5bc3d9-92b0-4292-bb4d-5c25742ce489.png",
+    "sourceSHA256": "cd2f7db364729af0f335a8cc1c83e82f2eddf87553ee65e28e6fa76bf75646d4",
+    "rmse": 0.255,
+    "next": 72.59
+  }
+]

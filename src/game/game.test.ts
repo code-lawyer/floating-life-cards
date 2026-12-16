@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { simulateStory } from './storySimulation';
 import { GROWTH_NODE_COUNT, HAND_SIZE } from './constants';
 import {
   canReframeEncounter,
@@ -10,6 +11,27 @@ import {
   reduceGame,
 } from './game';
 import { buildChildhoodToIdentity, buildToFirstEncounter } from '../test/storyFixture';
+
+it('18 岁前实际只剩 1 点精力时如实记录保底，成年结果也按上限记账', () => {
+  let foundFloor = false;
+  let foundCap = false;
+  const choices = ['7a', '9-run', '10a', '12a', '13-aff-a', '14a', '15a', '16b', '17a', '18a'];
+  simulateStory(10, { tier: 'affluent', growthChoices: { ...choices }, onState(s) {
+    if (s.phase === 'growth-result' && s.age === 18) {
+      expect(s.resources.energy).toBe(1);
+      expect(s.growthResult?.changes.energy).toBe(0);
+      foundFloor = true;
+    }
+  } });
+  simulateStory(3, { onState(s) {
+    if (s.phase !== 'adult-event' || s.activeAdultEventId !== 'echo-origin-humble') return;
+    const capped = reduceGame({ ...s, resources: { ...s.resources, money: 9, bonds: 8 } },
+      { type: 'CHOOSE_ADULT_EVENT', choiceId: 'borrow-peer' });
+    expect(capped.adultEventResult?.changes).toEqual({ money: 0, bonds: 1 });
+    foundCap = true;
+  } });
+  expect(foundFloor && foundCap).toBe(true);
+});
 
 describe('v3.0 核心状态机：牌力克制 + 统一被动 + 四项正向资源归零失败', () => {
   it('支持三种家境自选与随机重抽，起步资源与出身被动实时联动', () => {
@@ -100,6 +122,11 @@ describe('v3.0 核心状态机：牌力克制 + 统一被动 + 四项正向资�
     const insPreview = previewCardPlay(insightLossState, weakCard)!;
     expect(insPreview.netChanges.money).toBe(-1);
     expect(insPreview.netChanges.energy).toBeUndefined();
+    const lastHeart = { ...insightLossState, resources: { ...insightLossState.resources, heart: 1 } };
+    const finalPlay = previewCardPlay(lastHeart, weakCard)!;
+    expect(finalPlay.netChanges.heart).toBe(-1);
+    expect(finalPlay.willFailResources).toContain('heart');
+    expect(reduceGame(lastHeart, { type: 'PLAY_CARD', cardId: weakCard.id }).resources.heart).toBe(0);
 
     const empathyLossState = {
       ...insightLossState,

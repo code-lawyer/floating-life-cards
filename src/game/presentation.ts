@@ -1,3 +1,4 @@
+import { MAX_RESOURCE } from './constants';
 import type { Approach, EncounterResolution, FamilyTier, ResourceKey, SchoolTrack } from './types';
 
 export const RESOURCE_KEYS: readonly ResourceKey[] = ['heart', 'money', 'bonds', 'energy'];
@@ -50,7 +51,18 @@ export function resourceDeltaTone(_key: ResourceKey, value: number): 'positive' 
   return value >= 0 ? 'positive' : 'negative';
 }
 
-export function resourceDeltaLabel(key: ResourceKey, value: number): string {
+export function resourceDeltaLabel(key: ResourceKey, value: number, current?: number): string {
+  if (value === 0) return `${RESOURCE_META[key].label} ${current === 1 ? '保底 1' : '已达上限'}`;
   const sign = value > 0 ? '+' : '−';
   return `${RESOURCE_META[key].label} ${sign}${Math.abs(value)}`;
+}
+
+// A v3.0.0 snapshot at a boundary cannot tell us its exact pre-choice balance.
+export function resultDeltaLabel(key: ResourceKey, delta: number, current: number, applied: boolean, floor: 0 | 1): string {
+  if (!applied) {
+    if (delta === 0) return RESOURCE_META[key].label + ' 不变';
+    if (delta > 0 && current === MAX_RESOURCE) return resourceDeltaLabel(key, 0, current);
+    if (delta < 0 && current === floor) return floor ? resourceDeltaLabel(key, 0, current) : RESOURCE_META[key].label + ' 归零';
+  }
+  return resourceDeltaLabel(key, delta, current);
 }

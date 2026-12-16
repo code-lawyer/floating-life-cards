@@ -220,45 +220,41 @@ export function deriveStartingIdentity(input: {
   traits: Traits;
   storyFlags: Record<string, string>;
 }): IdentityDerivation {
-  const scores: Record<StartingIdentityId, number> = {
-    'elite-graduate': 0,
-    'technical-worker': 0,
-    'gig-worker': 0,
-  };
-
-  if (input.schoolTrack === 'key-high') scores['elite-graduate'] += 4;
-  if (input.schoolTrack === 'vocational') scores['technical-worker'] += 4;
-  if (input.schoolTrack === 'regular-high') {
-    scores['gig-worker'] += 2;
-    scores['elite-graduate'] += 1;
-    scores['technical-worker'] += 1;
-  }
-
+  const { schoolTrack, tier, traits } = input;
   const finalFlag = input.storyFlags['growth:18'];
-  if (finalFlag === '18a') scores['elite-graduate'] += 4;
-  if (finalFlag === '18b') scores['technical-worker'] += 4;
-  if (finalFlag === '18c') scores['gig-worker'] += 4;
-
-  scores['elite-graduate'] += input.traits.insight;
-  scores['technical-worker'] += input.traits.nerve;
-  scores['gig-worker'] += input.traits.empathy;
-
-  if (input.tier === 'affluent') scores['elite-graduate'] += 1;
-  if (input.tier === 'humble') scores['gig-worker'] += 1;
-
-  const order: StartingIdentityId[] = ['elite-graduate', 'technical-worker', 'gig-worker'];
-  const identityId = order.sort((a, b) => scores[b] - scores[a])[0]!;
-  const archetypeId: ArchetypeId = `${input.tier}__${identityId}`;
-
-  const trackLabel = input.schoolTrack === 'key-high'
-    ? '重点高中'
-    : input.schoolTrack === 'vocational'
-      ? '职校技校'
-      : '普通高中';
+  const track = schoolTrack === 'key-high' ? '重点高中' : schoolTrack === 'vocational' ? '职校技校' : '普通高中';
+  const wish = finalFlag === '18a' ? '继续深造' : finalFlag === '18b' ? '实操技能' : '灵活谋生';
+  // 展示与计分使用同一组加分项。原始顺序也是同分时的优先顺序。
+  const factors: Record<StartingIdentityId, Record<string, number>> = {
+    'elite-graduate': {
+      洞察: traits.insight,
+      [track]: schoolTrack === 'key-high' ? 4 : schoolTrack === 'regular-high' ? 1 : 0,
+      志愿: finalFlag === '18a' ? 4 : 0,
+      家境: tier === 'affluent' ? 1 : 0,
+    },
+    'technical-worker': {
+      行动: traits.nerve,
+      [track]: schoolTrack === 'vocational' ? 4 : schoolTrack === 'regular-high' ? 1 : 0,
+      志愿: finalFlag === '18b' ? 4 : 0,
+    },
+    'gig-worker': {
+      共情: traits.empathy,
+      [track]: schoolTrack === 'regular-high' ? 2 : 0,
+      志愿: finalFlag === '18c' ? 4 : 0,
+      家境: tier === 'humble' ? 1 : 0,
+    },
+  };
+  const rank = STARTING_IDENTITIES.map(({ id, title }) => ({
+    id, title, score: Object.values(factors[id]).reduce((sum, value) => sum + value, 0),
+  })).sort((a, b) => b.score - a.score);
+  const { id: identityId, title, score } = rank[0]!;
+  const explanation = Object.entries(factors[identityId]).filter(([, value]) => value > 0)
+    .map(([label, value]) => `${label} +${value}`).join('、');
   const reasons = [
-    `15 岁走向「${trackLabel}」，18 岁志愿抉择定下了成年入口`,
-    `童年处事倾向（洞察 ${input.traits.insight} / 行动 ${input.traits.nerve} / 共情 ${input.traits.empathy}）汇成了这份格局`,
+    `15 岁读了${track}，18 岁想走「${wish}」这条路。志愿为对应方向加 4 分，最后还要合看家境、学段和童年积累。`,
+    `${title}的 ${score} 分来自${explanation}。`,
+    rank.map((item) => `${item.title} ${item.score}`).join(' · ') +
+      (score === rank[1]!.score ? '。同分时依次优先名校毕业生、职校技术员、灵活就业者。' : ''),
   ];
-
-  return { identityId, archetypeId, reasons };
+  return { identityId, archetypeId: `${tier}__${identityId}`, reasons };
 }

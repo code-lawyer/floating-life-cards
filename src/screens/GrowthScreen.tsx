@@ -2,7 +2,7 @@ import { ApproachMark } from '../components/ApproachMark';
 import { MemoryEchoPanel } from '../components/MemoryEchoPanel';
 import { SceneArt } from '../components/SceneArt';
 import { GROWTH_NODE_COUNT } from '../game/constants';
-import { getGrowthNode } from '../game/game';
+import { effectiveChanges, getGrowthNode } from '../game/game';
 import { resourceDeltaLabel, resourceDeltaTone } from '../game/presentation';
 import { getGrowthSceneVisual } from '../game/visuals';
 import type { Dispatch } from 'react';
@@ -24,7 +24,7 @@ export function GrowthScreen({ state, dispatch }: { state: GameState; dispatch: 
 
         <div className="choice-list" aria-label="选择你的做法">
           {node.choices.map((choice) => {
-            const deltas = (Object.entries(choice.changes) as Array<[ResourceKey, number]>).filter(([, val]) => val !== 0);
+            const deltas = Object.entries(effectiveChanges(state.resources, choice.changes, 1)) as Array<[ResourceKey, number]>;
             return (
               <button
                 type="button"
@@ -40,7 +40,7 @@ export function GrowthScreen({ state, dispatch }: { state: GameState; dispatch: 
                   <ApproachMark approach={choice.approach} />
                   {deltas.map(([key, value]) => (
                     <span className={`delta-pill delta--${resourceDeltaTone(key, value)}`} key={key}>
-                      {resourceDeltaLabel(key, value)}
+                      {resourceDeltaLabel(key, value, state.resources[key])}
                     </span>
                   ))}
                 </span>
